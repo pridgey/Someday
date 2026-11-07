@@ -1,0 +1,8 @@
+node_modules
+dist
+.npm-cache
+.pb
+*.local
+.env
+.DS_Store
+screenshots/*.tmp.png
