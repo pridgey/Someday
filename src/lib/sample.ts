@@ -21,8 +21,14 @@ function item(
     category,
     priority,
     targetMonth: targetOffset === null ? null : addMonths(currentMonthKey(), targetOffset),
-    url: '',
+    listId: '',
+    links: [],
+    details: '',
     notes,
+    image: '',
+    imageUrl: '',
+    saving: true,
+    private: false,
     status: 'planned',
     purchasedOn: null,
     createdAt,
@@ -130,6 +136,7 @@ export function makeSampleData(): AppData {
   ]
 
   return {
+    lists: [],
     items: [laptop, trip, chair, espresso, headphones, course],
     savings,
     settings: {

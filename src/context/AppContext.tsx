@@ -1,431 +1,410 @@
-import type PocketBase from 'pocketbase'
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
-import type { AppData, Item, ItemInput, Mode, Saving, SavingInput, Settings, UserInfo } from '../types'
+import type { AppData, Item, ItemInput, ItemPatch, List, Saving, SavingInput, Settings } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
 import { todayISO } from '../lib/dates'
 import {
-  clearLocalData,
-  localItemCount,
+  clearLegacyData,
   normalizeSettings,
   parseImport,
-  readLocalData,
-  replaceLocalWithSample,
-  writeLocalData,
+  readLegacyData,
+  type LegacyData,
 } from '../lib/storage'
-import {
-  clearSession,
-  cloudCounts,
-  copyLocalDataToCloud,
-  createCloudItem,
-  createCloudSaving,
-  deleteCloudItem,
-  deleteCloudSaving,
-  friendlyError,
-  getStoredUrl,
-  loadCloudData,
-  restoreSession,
-  saveCloudSettings,
-  updateCloudItem,
-  authenticate,
-  type CloudCounts,
-} from '../lib/pocketbase'
+import * as api from '../lib/pocketbase'
+import { friendlyError } from '../lib/pocketbase'
+import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
 
-interface ConnectResult {
-  counts: CloudCounts
-  localItems: number
-}
-
 interface AppContextValue {
+  /** True once the signed-in user's data has loaded. */
   ready: boolean
-  mode: Mode
-  user: UserInfo | null
-  syncUrl: string
-  syncing: boolean
+  loadError: string
+  reload: () => Promise<void>
+  lists: List[]
   items: Item[]
   savings: Saving[]
   settings: Settings
   addItem: (input: ItemInput) => Promise<Item>
-  updateItem: (id: string, patch: Partial<Item>) => Promise<void>
+  updateItem: (id: string, patch: ItemPatch) => Promise<void>
   deleteItem: (id: string) => Promise<void>
   markPurchased: (id: string) => Promise<void>
+  markReceived: (id: string) => Promise<void>
   reopenItem: (id: string) => Promise<void>
   addSaving: (input: SavingInput) => Promise<Saving>
   deleteSaving: (id: string) => Promise<void>
   updateSettings: (patch: Partial<Settings>) => Promise<void>
-  loadSample: () => void
-  importData: (raw: string) => void
-  resetAll: () => Promise<void>
-  connectCloud: (
-    url: string,
-    email: string,
-    password: string,
-    createAccount: boolean,
-    name?: string,
-  ) => Promise<ConnectResult>
-  copyLocalToCloud: () => Promise<{ items: number; savings: number }>
-  disconnectCloud: () => void
-  refreshCloud: () => Promise<void>
+  addList: (name: string) => Promise<List>
+  renameList: (id: string, name: string) => Promise<void>
+  /** Moves the list's items to `moveTo`, then deletes the list. */
+  deleteList: (id: string, moveTo: string) => Promise<void>
+  importBackup: (raw: string) => Promise<{ items: number; savings: number }>
+  exportData: () => AppData
+  clearAll: () => Promise<void>
+  /** Items found in this browser from Someday 1.x. */
+  legacyCount: number
+  importLegacy: () => Promise<{ items: number; savings: number }>
+  dismissLegacy: () => void
 }
 
-const emptyData: AppData = { items: [], savings: [], settings: { ...DEFAULT_SETTINGS } }
 const AppContext = createContext<AppContextValue | null>(null)
 
+const emptyData: AppData = { lists: [], items: [], savings: [], settings: { ...DEFAULT_SETTINGS } }
+
+function upsert<T extends { id: string }>(rows: T[], row: T, prepend = false): T[] {
+  const index = rows.findIndex((entry) => entry.id === row.id)
+  if (index === -1) return prepend ? [row, ...rows] : [...rows, row]
+  const next = rows.slice()
+  next[index] = row
+  return next
+}
+
+function remove<T extends { id: string }>(rows: T[], id: string): T[] {
+  return rows.filter((entry) => entry.id !== id)
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { user, updateName } = useAuth()
   const { toast } = useToast()
+  const userId = user?.id ?? ''
   const [data, setData] = useState<AppData>(emptyData)
   const [ready, setReady] = useState(false)
-  const [mode, setMode] = useState<Mode>('local')
-  const [user, setUser] = useState<UserInfo | null>(null)
-  const [syncUrl, setSyncUrl] = useState('')
-  const [syncing, setSyncing] = useState(false)
-  const [settingsRecordId, setSettingsRecordId] = useState<string | null>(null)
-  const [client, setClient] = useState<PocketBase | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [legacy, setLegacy] = useState<LegacyData>(() => readLegacyData())
   const settingsRef = useRef<Settings>({ ...DEFAULT_SETTINGS })
   const settingsRecordIdRef = useRef<string | null>(null)
   const settingsTimerRef = useRef<number | null>(null)
+  const dataRef = useRef<AppData>(emptyData)
+  dataRef.current = data
 
+  const load = useCallback(async (id: string) => {
+    const loaded = await api.loadAll(id)
+    settingsRecordIdRef.current = loaded.settingsRecordId
+    settingsRef.current = loaded.settings
+    setData({ lists: loaded.lists, items: loaded.items, savings: loaded.savings, settings: loaded.settings })
+  }, [])
+
+  // Load the account's data and keep it live while signed in.
   useEffect(() => {
-    let active = true
-    const local = readLocalData()
-    setData(local)
-    const storedUrl = getStoredUrl()
+    setData(emptyData)
+    setReady(false)
+    setLoadError('')
+    settingsRecordIdRef.current = null
+    if (!userId) return
 
-    async function boot() {
-      if (storedUrl) {
-        const session = await restoreSession()
-        if (session && active) {
-          try {
-            const cloud = await loadCloudData(session.pb, session.user)
-            if (!active) return
-            setClient(session.pb)
-            setUser(session.user)
-            setSyncUrl(storedUrl)
-            setSettingsRecordId(cloud.settingsRecordId)
-            settingsRecordIdRef.current = cloud.settingsRecordId
-            setData({ items: cloud.items, savings: cloud.savings, settings: cloud.settings })
-            setMode('cloud')
-          } catch {
-            // Fall back to local data when the cloud cannot be reached at boot.
-          }
-        }
+    let active = true
+    let unsubscribe: (() => void) | null = null
+
+    async function start() {
+      try {
+        await load(userId)
+        if (!active) return
+        setReady(true)
+      } catch (error) {
+        if (active) setLoadError(friendlyError(error))
+        return
       }
-      if (active) setReady(true)
+      try {
+        const off = await api.subscribe({
+          item: (action, item) =>
+            setData((current) => ({
+              ...current,
+              items: action === 'delete' ? remove(current.items, item.id) : upsert(current.items, item),
+              savings:
+                action === 'delete'
+                  ? current.savings.filter((entry) => entry.itemId !== item.id)
+                  : current.savings,
+            })),
+          list: (action, list) =>
+            setData((current) => ({
+              ...current,
+              lists: action === 'delete' ? remove(current.lists, list.id) : upsert(current.lists, list),
+            })),
+          saving: (action, saving) =>
+            setData((current) => ({
+              ...current,
+              savings:
+                action === 'delete' ? remove(current.savings, saving.id) : upsert(current.savings, saving, true),
+            })),
+          settings: (action, settings, recordId) => {
+            if (action === 'delete') return
+            settingsRecordIdRef.current = recordId
+            // Ignore echoes of our own pending debounced save.
+            if (settingsTimerRef.current) return
+            settingsRef.current = settings
+            setData((current) => ({ ...current, settings }))
+          },
+        })
+        if (active) unsubscribe = off
+        else off()
+      } catch {
+        // Realtime is a nicety; the app still works with reloads.
+      }
     }
 
-    void boot()
+    void start()
     return () => {
       active = false
+      unsubscribe?.()
+      if (settingsTimerRef.current) {
+        window.clearTimeout(settingsTimerRef.current)
+        settingsTimerRef.current = null
+      }
     }
+  }, [userId, load])
+
+  const reload = useCallback(async () => {
+    if (!userId) return
+    setLoadError('')
+    try {
+      await load(userId)
+      setReady(true)
+    } catch (error) {
+      setLoadError(friendlyError(error))
+    }
+  }, [userId, load])
+
+  const requireUser = useCallback(() => {
+    if (!userId) throw new Error('Sign in to continue.')
+    return userId
+  }, [userId])
+
+  const defaultListId = useCallback(() => {
+    const first = dataRef.current.lists[0]
+    if (!first) throw new Error('Create a list first.')
+    return first.id
   }, [])
 
-  useEffect(() => {
-    settingsRef.current = data.settings
-  }, [data.settings])
-
-  useEffect(() => {
-    settingsRecordIdRef.current = settingsRecordId
-  }, [settingsRecordId])
-
-  useEffect(() => {
-    if (!ready) return
-    if (mode === 'local') writeLocalData(data)
-  }, [data, mode, ready])
-
-  useEffect(() => {
-    return () => {
-      if (settingsTimerRef.current) window.clearTimeout(settingsTimerRef.current)
-    }
-  }, [])
-
-  const requireCloud = useCallback(() => {
-    if (!client || !user) throw new Error('Reconnect to PocketBase to continue.')
-    return { client, user }
-  }, [client, user])
+  // ---------------------------------------------------------------- items
 
   const addItem = useCallback(
-    async (input: ItemInput): Promise<Item> => {
-      if (mode === 'cloud') {
-        const { client: pb, user: cloudUser } = requireCloud()
-        const created = await createCloudItem(pb, cloudUser, {
-          ...input,
-          status: 'planned',
-          purchasedOn: null,
-        })
-        setData((current) => ({ ...current, items: [...current.items, created] }))
-        return created
-      }
-      const now = new Date().toISOString()
-      const created: Item = {
-        id: crypto.randomUUID(),
+    async (input: ItemInput) => {
+      const created = await api.createItem(requireUser(), {
         ...input,
-        status: 'planned',
-        purchasedOn: null,
-        createdAt: now,
-        updatedAt: now,
-      }
-      setData((current) => ({ ...current, items: [...current.items, created] }))
+        listId: input.listId || defaultListId(),
+      })
+      setData((current) => ({ ...current, items: upsert(current.items, created) }))
       return created
     },
-    [mode, requireCloud],
+    [requireUser, defaultListId],
   )
 
   const updateItem = useCallback(
-    async (id: string, patch: Partial<Item>): Promise<void> => {
-      if (mode === 'cloud') {
-        const { client: pb, user: cloudUser } = requireCloud()
-        const updated = await updateCloudItem(pb, cloudUser, id, patch)
-        setData((current) => ({
-          ...current,
-          items: current.items.map((item) => (item.id === id ? updated : item)),
-        }))
-        return
-      }
-      setData((current) => ({
-        ...current,
-        items: current.items.map((item) =>
-          item.id === id ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
-        ),
-      }))
+    async (id: string, patch: ItemPatch) => {
+      const updated = await api.updateItem(requireUser(), id, patch)
+      setData((current) => ({ ...current, items: upsert(current.items, updated) }))
     },
-    [mode, requireCloud],
+    [requireUser],
   )
 
-  const deleteItem = useCallback(
-    async (id: string): Promise<void> => {
-      if (mode === 'cloud') {
-        const { client: pb } = requireCloud()
-        await deleteCloudItem(pb, id)
-      }
-      setData((current) => ({
-        ...current,
-        items: current.items.filter((item) => item.id !== id),
-        savings: current.savings.filter((entry) => entry.itemId !== id),
-      }))
-    },
-    [mode, requireCloud],
-  )
+  const deleteItem = useCallback(async (id: string) => {
+    await api.deleteItem(id)
+    setData((current) => ({
+      ...current,
+      items: remove(current.items, id),
+      savings: current.savings.filter((entry) => entry.itemId !== id),
+    }))
+  }, [])
 
   const markPurchased = useCallback(
-    async (id: string): Promise<void> => {
-      await updateItem(id, { status: 'purchased', purchasedOn: todayISO() })
-    },
+    (id: string) => updateItem(id, { status: 'purchased', purchasedOn: todayISO() }),
+    [updateItem],
+  )
+  const markReceived = useCallback(
+    (id: string) => updateItem(id, { status: 'received', purchasedOn: todayISO() }),
+    [updateItem],
+  )
+  const reopenItem = useCallback(
+    (id: string) => updateItem(id, { status: 'planned', purchasedOn: null }),
     [updateItem],
   )
 
-  const reopenItem = useCallback(
-    async (id: string): Promise<void> => {
-      await updateItem(id, { status: 'planned', purchasedOn: null })
-    },
-    [updateItem],
-  )
+  // ---------------------------------------------------------------- savings
 
   const addSaving = useCallback(
-    async (input: SavingInput): Promise<Saving> => {
-      if (mode === 'cloud') {
-        const { client: pb, user: cloudUser } = requireCloud()
-        const created = await createCloudSaving(pb, cloudUser, input)
-        setData((current) => ({ ...current, savings: [created, ...current.savings] }))
-        return created
-      }
-      const created: Saving = {
-        id: crypto.randomUUID(),
-        ...input,
-        createdAt: new Date().toISOString(),
-      }
-      setData((current) => ({ ...current, savings: [created, ...current.savings] }))
+    async (input: SavingInput) => {
+      const created = await api.createSaving(requireUser(), input)
+      setData((current) => ({ ...current, savings: upsert(current.savings, created, true) }))
       return created
     },
-    [mode, requireCloud],
+    [requireUser],
   )
 
-  const deleteSaving = useCallback(
-    async (id: string): Promise<void> => {
-      if (mode === 'cloud') {
-        const { client: pb } = requireCloud()
-        await deleteCloudSaving(pb, id)
-      }
-      setData((current) => ({
-        ...current,
-        savings: current.savings.filter((entry) => entry.id !== id),
-      }))
-    },
-    [mode, requireCloud],
-  )
+  const deleteSaving = useCallback(async (id: string) => {
+    await api.deleteSaving(id)
+    setData((current) => ({ ...current, savings: remove(current.savings, id) }))
+  }, [])
+
+  // ---------------------------------------------------------------- settings
 
   const updateSettings = useCallback(
-    async (patch: Partial<Settings>): Promise<void> => {
+    async (patch: Partial<Settings>) => {
+      const id = requireUser()
+      if (patch.name !== undefined && patch.name.trim() !== (user?.name ?? '')) {
+        await updateName(patch.name)
+      }
       const next = normalizeSettings({ ...settingsRef.current, ...patch })
       settingsRef.current = next
       setData((current) => ({ ...current, settings: next }))
-      if (mode === 'cloud') {
-        if (settingsTimerRef.current) window.clearTimeout(settingsTimerRef.current)
-        // Debounce quick changes so a blur + preset click cannot race each other.
-        settingsTimerRef.current = window.setTimeout(() => {
-          void (async () => {
-            try {
-              const { client: pb, user: cloudUser } = requireCloud()
-              const id = await saveCloudSettings(
-                pb,
-                cloudUser,
-                settingsRef.current,
-                settingsRecordIdRef.current,
-              )
-              settingsRecordIdRef.current = id
-              setSettingsRecordId(id)
-            } catch (error) {
-              toast(friendlyError(error), 'error')
-            }
-          })()
-        }, 250)
-      }
+      if (settingsTimerRef.current) window.clearTimeout(settingsTimerRef.current)
+      // Debounce quick changes so a blur and a preset click can't race each other.
+      settingsTimerRef.current = window.setTimeout(() => {
+        void (async () => {
+          try {
+            settingsRecordIdRef.current = await api.saveSettings(
+              id,
+              settingsRef.current,
+              settingsRecordIdRef.current,
+            )
+          } catch (error) {
+            toast(friendlyError(error), 'error')
+          } finally {
+            settingsTimerRef.current = null
+          }
+        })()
+      }, 250)
     },
-    [mode, requireCloud, toast],
+    [requireUser, toast, updateName, user?.name],
   )
 
-  const loadSample = useCallback(() => {
-    if (mode === 'cloud') {
-      toast('Switch to your local workspace to explore the sample list.', 'info')
-      return
+  // ---------------------------------------------------------------- lists
+
+  const addList = useCallback(
+    async (name: string) => {
+      const trimmed = name.trim()
+      if (!trimmed) throw new Error('Give the list a name.')
+      const slug = api.uniqueSlug(trimmed, dataRef.current.lists.map((list) => list.slug))
+      const created = await api.createList(requireUser(), trimmed, slug)
+      setData((current) => ({ ...current, lists: upsert(current.lists, created) }))
+      return created
+    },
+    [requireUser],
+  )
+
+  const renameList = useCallback(async (id: string, name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed) throw new Error('Give the list a name.')
+    const existing = dataRef.current.lists.find((list) => list.id === id)
+    const slug = api.uniqueSlug(trimmed, dataRef.current.lists.map((list) => list.slug), existing?.slug)
+    const updated = await api.updateList(id, trimmed, slug)
+    setData((current) => ({ ...current, lists: upsert(current.lists, updated) }))
+  }, [])
+
+  const deleteList = useCallback(
+    async (id: string, moveTo: string) => {
+      const owner = requireUser()
+      if (id === moveTo) throw new Error('Pick a different list to move things into.')
+      const toMove = dataRef.current.items.filter((item) => item.listId === id)
+      for (const item of toMove) {
+        const updated = await api.updateItem(owner, item.id, { listId: moveTo })
+        setData((current) => ({ ...current, items: upsert(current.items, updated) }))
+      }
+      await api.deleteList(id)
+      setData((current) => ({ ...current, lists: remove(current.lists, id) }))
+    },
+    [requireUser],
+  )
+
+  // ---------------------------------------------------------------- import & export
+
+  const importBundle = useCallback(
+    async (bundle: { items: Item[]; savings: Saving[]; lists?: Array<{ id: string; name: string }> }) => {
+      const owner = requireUser()
+      const fallback = defaultListId()
+      // Recreate a backup's lists by name, reusing lists that already exist.
+      const byOldId = new Map<string, string>()
+      for (const list of bundle.lists ?? []) {
+        const existing = dataRef.current.lists.find(
+          (entry) => entry.name.toLowerCase() === list.name.toLowerCase(),
+        )
+        if (existing) {
+          byOldId.set(list.id, existing.id)
+          continue
+        }
+        const slug = api.uniqueSlug(list.name, dataRef.current.lists.map((entry) => entry.slug))
+        const created = await api.createList(owner, list.name, slug)
+        dataRef.current = { ...dataRef.current, lists: [...dataRef.current.lists, created] }
+        byOldId.set(list.id, created.id)
+      }
+      const result = await api.importData(owner, bundle, (item) => byOldId.get(item.listId) ?? fallback)
+      await load(owner)
+      return result
+    },
+    [requireUser, defaultListId, load],
+  )
+
+  const importBackup = useCallback(
+    async (raw: string) => {
+      const parsed = parseImport(raw)
+      return importBundle(parsed)
+    },
+    [importBundle],
+  )
+
+  const exportData = useCallback((): AppData => dataRef.current, [])
+
+  const clearAll = useCallback(async () => {
+    const { items } = dataRef.current
+    for (const item of items) await api.deleteItem(item.id)
+    setData((current) => ({ ...current, items: [], savings: [] }))
+  }, [])
+
+  const importLegacy = useCallback(async () => {
+    const result = await importBundle({ items: legacy.items, savings: legacy.savings })
+    if (legacy.settings && !settingsRecordIdRef.current) {
+      const { name: _name, ...rest } = legacy.settings
+      await updateSettings(rest)
     }
-    const sample = replaceLocalWithSample()
-    setData(sample)
-    toast('A sample wishlist is ready to explore.')
-  }, [mode, toast])
-
-  const importData = useCallback(
-    (raw: string) => {
-      if (mode === 'cloud') {
-        toast('Import is available in your local workspace.', 'info')
-        return
-      }
-      try {
-        const imported = parseImport(raw)
-        setData(imported)
-        writeLocalData(imported)
-        toast(`Imported ${imported.items.length} items.`)
-      } catch (error) {
-        toast(error instanceof Error ? error.message : 'Could not import that file.', 'error')
-      }
-    },
-    [mode, toast],
-  )
-
-  const resetAll = useCallback(async (): Promise<void> => {
-    if (mode === 'cloud') {
-      const { client: pb } = requireCloud()
-      await Promise.all(
-        data.savings.map((entry) => pb.collection('someday_savings').delete(entry.id)),
-      )
-      await Promise.all(data.items.map((item) => pb.collection('someday_items').delete(item.id)))
-      setData((current) => ({ ...current, items: [], savings: [] }))
-      toast('Your cloud list has been cleared.')
-      return
-    }
-    clearLocalData()
-    setData({ items: [], savings: [], settings: { ...DEFAULT_SETTINGS } })
-    toast('Your local workspace has been reset.')
-  }, [data.items, data.savings, mode, requireCloud, toast])
-
-  const connectCloud = useCallback(
-    async (
-      url: string,
-      email: string,
-      password: string,
-      createAccount: boolean,
-      name = '',
-    ): Promise<ConnectResult> => {
-      setSyncing(true)
-      try {
-        const { pb, user: cloudUser } = await authenticate(url, email, password, createAccount, name)
-        const counts = await cloudCounts(pb, cloudUser)
-        const cloud = await loadCloudData(pb, cloudUser)
-        setClient(pb)
-        setUser(cloudUser)
-        setSyncUrl(getStoredUrl())
-        setSettingsRecordId(cloud.settingsRecordId)
-        settingsRecordIdRef.current = cloud.settingsRecordId
-        setData({ items: cloud.items, savings: cloud.savings, settings: cloud.settings })
-        setMode('cloud')
-        return { counts, localItems: localItemCount() }
-      } finally {
-        setSyncing(false)
-      }
-    },
-    [],
-  )
-
-  const copyLocalToCloud = useCallback(async (): Promise<{ items: number; savings: number }> => {
-    const { client: pb, user: cloudUser } = requireCloud()
-    const local = readLocalData()
-    const result = await copyLocalDataToCloud(pb, cloudUser, local)
-    const cloud = await loadCloudData(pb, cloudUser)
-    setSettingsRecordId(cloud.settingsRecordId)
-    settingsRecordIdRef.current = cloud.settingsRecordId
-    setData({ items: cloud.items, savings: cloud.savings, settings: cloud.settings })
+    clearLegacyData()
+    setLegacy({ items: [], savings: [], settings: null })
     return result
-  }, [requireCloud])
+  }, [importBundle, legacy, updateSettings])
 
-  const disconnectCloud = useCallback(() => {
-    if (settingsTimerRef.current) window.clearTimeout(settingsTimerRef.current)
-    clearSession()
-    setClient(null)
-    setUser(null)
-    setSyncUrl('')
-    setSettingsRecordId(null)
-    setMode('local')
-    const local = readLocalData()
-    setData(local)
-    toast('Back in your local workspace.')
-  }, [toast])
+  const dismissLegacy = useCallback(() => {
+    clearLegacyData()
+    setLegacy({ items: [], savings: [], settings: null })
+  }, [])
 
-  const refreshCloud = useCallback(async (): Promise<void> => {
-    const { client: pb, user: cloudUser } = requireCloud()
-    setSyncing(true)
-    try {
-      const cloud = await loadCloudData(pb, cloudUser)
-      setSettingsRecordId(cloud.settingsRecordId)
-      settingsRecordIdRef.current = cloud.settingsRecordId
-      setData({ items: cloud.items, savings: cloud.savings, settings: cloud.settings })
-    } finally {
-      setSyncing(false)
-    }
-  }, [requireCloud])
+  const settings = useMemo(
+    () => ({ ...data.settings, name: user?.name ?? data.settings.name }),
+    [data.settings, user?.name],
+  )
 
   return (
     <AppContext.Provider
       value={{
         ready,
-        mode,
-        user,
-        syncUrl,
-        syncing,
+        loadError,
+        reload,
+        lists: data.lists,
         items: data.items,
         savings: data.savings,
-        settings: data.settings,
+        settings,
         addItem,
         updateItem,
         deleteItem,
         markPurchased,
+        markReceived,
         reopenItem,
         addSaving,
         deleteSaving,
         updateSettings,
-        loadSample,
-        importData,
-        resetAll,
-        connectCloud,
-        copyLocalToCloud,
-        disconnectCloud,
-        refreshCloud,
+        addList,
+        renameList,
+        deleteList,
+        importBackup,
+        exportData,
+        clearAll,
+        legacyCount: legacy.items.length,
+        importLegacy,
+        dismissLegacy,
       }}
     >
       {children}

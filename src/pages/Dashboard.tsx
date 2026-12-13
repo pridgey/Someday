@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useUi } from '../context/UiContext'
-import { currentMonthKey, formatMonth, formatShortDate, greeting, relativeMonthLabel } from '../lib/dates'
+import { currentMonthKey, formatMonth, formatShortDate, greeting } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { buildPlan, savingsForItem } from '../lib/planner'
 import { CategoryIcon } from '../components/CategoryIcon'
@@ -28,7 +28,7 @@ const dateLabel = new Intl.DateTimeFormat('en-US', {
 }).format(new Date())
 
 export function Dashboard() {
-  const { items, savings, settings, loadSample, mode } = useApp()
+  const { items, savings, settings } = useApp()
   const { openAddItem, openSaving } = useUi()
   const currency = settings.currency
   const plan = useMemo(
@@ -46,7 +46,7 @@ export function Dashboard() {
   }, [items.length])
 
   const activeItems = items.filter((item) => item.status === 'planned')
-  const purchasedItems = items.filter((item) => item.status === 'purchased')
+  const purchasedItems = items.filter((item) => item.status !== 'planned')
   const percentSaved = plan.totalCost > 0 ? Math.min(100, (plan.totalSaved / plan.totalCost) * 100) : 0
   const nextUp = plan.readyItems[0] ?? plan.focusItem
   const recentSavings = [...savings]
@@ -55,7 +55,7 @@ export function Dashboard() {
   const upcoming = plan.timeline.filter((event) => event.month > currentMonthKey()).slice(0, 3)
 
   if (items.length === 0) {
-    return <DashboardWelcome onAdd={openAddItem} onSample={loadSample} />
+    return <DashboardWelcome onAdd={openAddItem} />
   }
 
   return (
@@ -117,7 +117,7 @@ export function Dashboard() {
             <span className="mini-label">
               <Compass size={14} /> The gentle plan
             </span>
-            <Link className="text-link" to="/plan">
+            <Link className="text-link" to="/app/plan">
               Open plan <ArrowRight size={14} />
             </Link>
           </div>
@@ -189,7 +189,7 @@ export function Dashboard() {
                     <span>No target dates. Just a comfortable pace.</span>
                   </div>
                 )}
-                <Link className="button dark small" to="/plan">
+                <Link className="button dark small" to="/app/plan">
                   Adjust plan <ArrowRight size={14} />
                 </Link>
               </div>
@@ -258,7 +258,7 @@ export function Dashboard() {
 
               <div className="next-up-actions">
                 {nextUp.readyNow ? (
-                  <Link className="button primary" to="/wishlist">
+                  <Link className="button primary" to="/app/wishlist">
                     <CircleDollarSign size={16} /> Ready to buy
                   </Link>
                 ) : (
@@ -270,7 +270,7 @@ export function Dashboard() {
                     <Wallet size={16} /> Add savings
                   </button>
                 )}
-                <Link className="button ghost" to="/wishlist">
+                <Link className="button ghost" to="/app/wishlist">
                   View details
                 </Link>
               </div>
@@ -290,7 +290,7 @@ export function Dashboard() {
             <span className="mini-label">
               <Clock3 size={14} /> On the horizon
             </span>
-            <Link className="text-link" to="/plan">
+            <Link className="text-link" to="/app/plan">
               Timeline <ArrowRight size={14} />
             </Link>
           </div>
@@ -323,7 +323,7 @@ export function Dashboard() {
                   ? 'Your next purchases will appear here once the plan has a little momentum.'
                   : 'Set a monthly amount to see when each thing arrives.'}
               </p>
-              <Link className="text-button" to="/plan">
+              <Link className="text-button" to="/app/plan">
                 Build the route <ArrowRight size={14} />
               </Link>
             </div>
@@ -337,7 +337,7 @@ export function Dashboard() {
             <span className="mini-label">
               <Sparkles size={14} /> Recent little wins
             </span>
-            <Link className="text-link" to="/activity">
+            <Link className="text-link" to="/app/activity">
               All activity <ArrowRight size={14} />
             </Link>
           </div>
@@ -378,7 +378,7 @@ export function Dashboard() {
             <span className="mini-label">
               <Target size={14} /> Your list
             </span>
-            <Link className="text-link" to="/wishlist">
+            <Link className="text-link" to="/app/wishlist">
               See all {items.length} <ArrowRight size={14} />
             </Link>
           </div>
@@ -386,7 +386,7 @@ export function Dashboard() {
             {activeItems.slice(0, 3).map((item) => {
               const saved = savingsForItem(savings, item.id)
               return (
-                <Link to="/wishlist" className="preview-item" key={item.id}>
+                <Link to="/app/wishlist" className="preview-item" key={item.id}>
                   <CategoryIcon category={item.category} size="small" />
                   <span className="preview-item-name">{item.name}</span>
                   <span className="preview-item-progress">
@@ -405,22 +405,11 @@ export function Dashboard() {
         </section>
       </div>
 
-      {mode === 'cloud' && (
-        <p className="cloud-footnote">
-          Saved quietly to PocketBase · {relativeMonthLabel(currentMonthKey())}
-        </p>
-      )}
     </div>
   )
 }
 
-function DashboardWelcome({
-  onAdd,
-  onSample,
-}: {
-  onAdd: () => void
-  onSample: () => void
-}) {
+function DashboardWelcome({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="page welcome-page">
       <PageHeader
@@ -491,11 +480,8 @@ function DashboardWelcome({
             <button className="button primary" type="button" onClick={onAdd}>
               <Plus size={16} /> Add your first thing
             </button>
-            <button className="button ghost" type="button" onClick={onSample}>
-              Explore a sample list
-            </button>
           </div>
-          <p className="welcome-fineprint">No account needed. Your list stays in this browser.</p>
+          <p className="welcome-fineprint">Saved to your account and synced across your devices.</p>
         </section>
       </div>
     </div>

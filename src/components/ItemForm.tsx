@@ -22,7 +22,8 @@ export function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }
   const [category, setCategory] = useState(item?.category ?? 'Tech')
   const [priority, setPriority] = useState<Priority>(item?.priority ?? 'medium')
   const [targetMonth, setTargetMonth] = useState(item?.targetMonth ?? '')
-  const [url, setUrl] = useState(item?.url ?? '')
+  // Phase 3 replaces this with a full links editor; until then the first link is editable.
+  const [url, setUrl] = useState(item?.links[0] ?? '')
   const [notes, setNotes] = useState(item?.notes ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -48,7 +49,7 @@ export function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }
         category,
         priority,
         targetMonth: targetMonth || null,
-        url: url.trim(),
+        links: [url.trim(), ...(item?.links.slice(1) ?? [])].filter(Boolean),
         notes: notes.trim(),
       }
       if (item) {

@@ -56,8 +56,8 @@ export function Wishlist() {
 
   const visible = useMemo(() => {
     let list = items.filter((item) => {
-      if (filter === 'bought') return item.status === 'purchased'
-      if (item.status === 'purchased') return false
+      if (filter === 'bought') return item.status !== 'planned'
+      if (item.status !== 'planned') return false
       const saved = savingsForItem(savings, item.id)
       if (filter === 'ready') return saved >= item.price
       if (filter === 'saving') return saved > 0 && saved < item.price
@@ -228,10 +228,10 @@ function ItemCard({ item }: { item: Item }) {
   const saved = savingsForItem(savings, item.id)
   const percent = Math.min(100, Math.round((saved / Math.max(1, item.price)) * 100))
   const ready = item.status === 'planned' && saved >= item.price
-  const purchased = item.status === 'purchased'
+  const purchased = item.status !== 'planned'
   const contributionCount = savings.filter((entry) => entry.itemId === item.id).length
   const currency = settings.currency
-  const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : ''
+  const safeUrl = item.links[0] ?? ''
 
   useEffect(() => {
     if (!menuOpen) return

@@ -32,7 +32,7 @@ export function Activity() {
   const currency = settings.currency
 
   const activeItems = items.filter((item) => item.status === 'planned')
-  const purchased = items.filter((item) => item.status === 'purchased')
+  const purchased = items.filter((item) => item.status !== 'planned')
   const totalSaved = savings.reduce((sum, entry) => sum + entry.amount, 0)
   const thisMonth = savings
     .filter((entry) => entry.date.startsWith(currentMonthKey()))
@@ -273,7 +273,7 @@ export function Activity() {
               <span className="mini-label">
                 <Check size={14} /> Bought so far
               </span>
-              <Link className="text-link" to="/wishlist">
+              <Link className="text-link" to="/app/wishlist">
                 History <ArrowRight size={13} />
               </Link>
             </div>
@@ -285,7 +285,7 @@ export function Activity() {
             ) : (
               <div className="bought-list">
                 {purchased.slice(0, 4).map((item) => (
-                  <Link to="/wishlist" className="bought-row" key={item.id}>
+                  <Link to="/app/wishlist" className="bought-row" key={item.id}>
                     <CategoryIcon category={item.category} size="small" />
                     <div>
                       <strong>{item.name}</strong>
@@ -299,7 +299,7 @@ export function Activity() {
             {activeItems.length > 0 && (
               <div className="bought-footer">
                 <span>{activeItems.length} still on the list</span>
-                <Link className="text-link" to="/plan">
+                <Link className="text-link" to="/app/plan">
                   See the plan <ArrowRight size={13} />
                 </Link>
               </div>

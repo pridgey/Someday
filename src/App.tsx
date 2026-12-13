@@ -1,22 +1,40 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { PublicOnly, RequireAuth } from './components/Guards'
+import { UiProvider } from './context/UiContext'
 import { Dashboard } from './pages/Dashboard'
 import { Wishlist } from './pages/Wishlist'
 import { Plan } from './pages/Plan'
 import { Activity } from './pages/Activity'
 import { SettingsPage } from './pages/Settings'
+import { AuthPage } from './pages/public/AuthPage'
+import { Landing } from './pages/public/Landing'
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route path="/" element={<PublicOnly><Landing /></PublicOnly>} />
+      <Route path="/login" element={<PublicOnly><AuthPage key="login" mode="login" /></PublicOnly>} />
+      <Route path="/signup" element={<PublicOnly><AuthPage key="signup" mode="signup" /></PublicOnly>} />
+      <Route path="/reset" element={<AuthPage key="reset" mode="reset" />} />
+      <Route
+        path="/app"
+        element={
+          <RequireAuth>
+            <UiProvider>
+              <AppShell />
+            </UiProvider>
+          </RequireAuth>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="wishlist" element={<Wishlist />} />
         <Route path="plan" element={<Plan />} />
         <Route path="activity" element={<Activity />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

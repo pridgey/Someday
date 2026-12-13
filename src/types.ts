@@ -1,16 +1,35 @@
 export type Priority = 'high' | 'medium' | 'low'
 export type Strategy = 'priority' | 'deadline' | 'balanced'
-export type ItemStatus = 'planned' | 'purchased'
+export type ItemStatus = 'planned' | 'purchased' | 'received'
+
+export interface List {
+  id: string
+  name: string
+  slug: string
+  createdAt: string
+}
 
 export interface Item {
   id: string
+  listId: string
   name: string
+  /** Integer cents. */
   price: number
   category: string
   priority: Priority
   targetMonth: string | null
-  url: string
+  /** Where to buy it (http/https URLs). */
+  links: string[]
+  /** Shown to people who open a gift link. */
+  details: string
+  /** Private to the owner. */
   notes: string
+  /** Uploaded image filename ('' when none). */
+  image: string
+  /** Image URL used when nothing is uploaded. */
+  imageUrl: string
+  saving: boolean
+  private: boolean
   status: ItemStatus
   purchasedOn: string | null
   createdAt: string
@@ -33,11 +52,11 @@ export interface Settings {
   strategy: Strategy
 }
 
-export type Mode = 'local' | 'cloud'
-
 export interface UserInfo {
   id: string
   email: string
+  name: string
+  shareKey: string
 }
 
 export interface ItemInput {
@@ -46,8 +65,19 @@ export interface ItemInput {
   category: string
   priority: Priority
   targetMonth: string | null
-  url: string
+  links: string[]
   notes: string
+  listId?: string
+  details?: string
+  imageUrl?: string
+  /** A new upload, or null to remove the current image. */
+  imageFile?: File | null
+  saving?: boolean
+  private?: boolean
+}
+
+export type ItemPatch = Partial<Omit<Item, 'id' | 'createdAt' | 'updatedAt'>> & {
+  imageFile?: File | null
 }
 
 export interface SavingInput {
@@ -58,6 +88,7 @@ export interface SavingInput {
 }
 
 export interface AppData {
+  lists: List[]
   items: Item[]
   savings: Saving[]
   settings: Settings

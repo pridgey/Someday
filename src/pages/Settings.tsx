@@ -1,86 +1,61 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Check,
-  Cloud,
-  CloudOff,
   Database,
   Download,
-  HardDrive,
-  HelpCircle,
   KeyRound,
   LoaderCircle,
   LockKeyhole,
-  RefreshCw,
-  Sparkles,
+  LogOut,
   Trash2,
   Upload,
   UserRound,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { CURRENCIES } from '../types'
 import { currentMonthKey, todayISO } from '../lib/dates'
 import { currencySymbol, formatMoney } from '../lib/money'
 import { makeExport } from '../lib/storage'
-import { localItemCount } from '../lib/storage'
-import { friendlyError, getStoredUrl } from '../lib/pocketbase'
+import { friendlyError } from '../lib/pocketbase'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeader } from '../components/PageHeader'
 
 export function SettingsPage() {
-  const {
-    items,
-    savings,
-    settings,
-    mode,
-    user,
-    syncUrl,
-    syncing,
-    updateSettings,
-    connectCloud,
-    copyLocalToCloud,
-    disconnectCloud,
-    refreshCloud,
-    importData,
-    resetAll,
-    loadSample,
-  } = useApp()
+  const { items, savings, settings, updateSettings, importBackup, exportData, clearAll } = useApp()
+  const { user, changePassword, signOut } = useAuth()
   const { toast } = useToast()
   const [name, setName] = useState(settings.name)
   const [currency, setCurrency] = useState(settings.currency)
   const [savingPrefs, setSavingPrefs] = useState(false)
+  const [oldPassword, setOldPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [importBusy, setImportBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [confirmSample, setConfirmSample] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
-  const [sampleBusy, setSampleBusy] = useState(false)
-  const [exportBusy, setExportBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
-  const [url, setUrl] = useState(getStoredUrl() || 'https://your-instance.pockethost.io')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [accountName, setAccountName] = useState('')
-  const [authError, setAuthError] = useState('')
-  const [authBusy, setAuthBusy] = useState(false)
-  const [copying, setCopying] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
     setName(settings.name)
     setCurrency(settings.currency)
   }, [settings.name, settings.currency])
 
-  const localCount = useMemo(() => localItemCount(), [mode, items.length])
   const activeCount = items.filter((item) => item.status === 'planned').length
   const symbol = currencySymbol(currency)
 
   async function savePreferences(event: FormEvent) {
     event.preventDefault()
+    if (!name.trim()) {
+      toast('Your name is shown on gift links, so it can’t be empty.', 'error')
+      return
+    }
     setSavingPrefs(true)
     try {
       await updateSettings({ name: name.trim(), currency })
-      toast('Preferences saved.')
+      toast('Saved.')
     } catch (error) {
       toast(friendlyError(error), 'error')
     } finally {
@@ -88,80 +63,58 @@ export function SettingsPage() {
     }
   }
 
-  async function handleConnect(event: FormEvent) {
+  async function handlePassword(event: FormEvent) {
     event.preventDefault()
-    setAuthError('')
-    setAuthBusy(true)
-    try {
-      const result = await connectCloud(
-        url,
-        email,
-        password,
-        authMode === 'signup',
-        accountName,
-      )
-      setPassword('')
-      if (result.counts.items === 0 && result.localItems > 0) {
-        toast('Connected. Your local list can be copied into the empty cloud.', 'info')
-      } else {
-        toast('Connected to PocketBase.')
-      }
-    } catch (error) {
-      setAuthError(friendlyError(error))
-    } finally {
-      setAuthBusy(false)
+    setPasswordError('')
+    if (newPassword.length < 8) {
+      setPasswordError('Use at least 8 characters for your new password.')
+      return
     }
-  }
-
-  async function handleCopyLocal() {
-    setCopying(true)
+    setPasswordBusy(true)
     try {
-      const result = await copyLocalToCloud()
-      toast(`Copied ${result.items} items and ${result.savings} contributions to PocketBase.`)
+      await changePassword(oldPassword, newPassword)
+      setOldPassword('')
+      setNewPassword('')
+      toast('Password changed.')
     } catch (error) {
-      toast(friendlyError(error), 'error')
+      setPasswordError(friendlyError(error))
     } finally {
-      setCopying(false)
-    }
-  }
-
-  async function handleRefresh() {
-    setRefreshing(true)
-    try {
-      await refreshCloud()
-      toast('Synced from PocketBase.')
-    } catch (error) {
-      toast(friendlyError(error), 'error')
-    } finally {
-      setRefreshing(false)
+      setPasswordBusy(false)
     }
   }
 
   function handleExport() {
-    setExportBusy(true)
-    try {
-      const payload = JSON.stringify(makeExport({ items, savings, settings }), null, 2)
-      const blob = new Blob([payload], { type: 'application/json' })
-      const objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = `someday-backup-${todayISO()}.json`
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      URL.revokeObjectURL(objectUrl)
-      toast('A backup file is on its way down.')
-    } finally {
-      setExportBusy(false)
-    }
+    const payload = JSON.stringify(makeExport(exportData()), null, 2)
+    const blob = new Blob([payload], { type: 'application/json' })
+    const objectUrl = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = objectUrl
+    anchor.download = `someday-backup-${todayISO()}.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(objectUrl)
+    toast('A backup file is on its way down.')
   }
 
   function handleImport(file: File | undefined) {
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => {
-      if (typeof reader.result === 'string') importData(reader.result)
       if (fileRef.current) fileRef.current.value = ''
+      if (typeof reader.result !== 'string') return
+      const raw = reader.result
+      setImportBusy(true)
+      void importBackup(raw)
+        .then((result) =>
+          toast(
+            `Added ${result.items} item${result.items === 1 ? '' : 's'} and ${result.savings} contribution${
+              result.savings === 1 ? '' : 's'
+            }.`,
+          ),
+        )
+        .catch((error) => toast(friendlyError(error), 'error'))
+        .finally(() => setImportBusy(false))
     }
     reader.onerror = () => toast('Could not read that file.', 'error')
     reader.readAsText(file)
@@ -170,23 +123,15 @@ export function SettingsPage() {
   async function handleReset() {
     setResetBusy(true)
     try {
-      await resetAll()
+      await clearAll()
       setConfirmReset(false)
+      toast('Every item and contribution has been deleted.')
     } catch (error) {
       toast(friendlyError(error), 'error')
     } finally {
       setResetBusy(false)
     }
   }
-
-  function handleSample() {
-    setSampleBusy(true)
-    loadSample()
-    setConfirmSample(false)
-    setSampleBusy(false)
-  }
-
-  const canCopyToEmptyCloud = mode === 'cloud' && items.length === 0 && localCount > 0
 
   return (
     <div className="page settings-page">
@@ -197,7 +142,7 @@ export function SettingsPage() {
             Make it <em>yours.</em>
           </>
         }
-        description="Your name, your currency, your data. Nothing here is permanent."
+        description="Your account, your currency, your data."
       />
 
       <div className="settings-grid">
@@ -208,20 +153,21 @@ export function SettingsPage() {
                 <UserRound size={18} />
               </span>
               <div>
-                <h2>Your corner</h2>
-                <p>A little personal, nothing noisy.</p>
+                <h2>Your account</h2>
+                <p>Signed in as {user?.email}.</p>
               </div>
             </div>
             <form onSubmit={savePreferences} className="stack-form">
               <div className="form-row">
                 <label className="field">
-                  <span className="field-label">What should we call you?</span>
+                  <span className="field-label">Your name</span>
                   <input
                     className="text-input"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Your first name"
-                    maxLength={40}
+                    maxLength={60}
+                    autoComplete="name"
                   />
                 </label>
                 <label className="field">
@@ -244,7 +190,7 @@ export function SettingsPage() {
               </div>
               <div className="settings-save-row">
                 <span className="field-hint">
-                  This only changes how numbers look. Existing prices are not converted.
+                  Your first name appears on gift links. Changing currency doesn’t convert prices.
                 </span>
                 <button className="button primary small" type="submit" disabled={savingPrefs}>
                   {savingPrefs && <LoaderCircle size={15} className="spin" />}
@@ -257,190 +203,48 @@ export function SettingsPage() {
           <section className="card settings-card">
             <div className="settings-card-head">
               <span className="settings-icon">
-                {mode === 'cloud' ? <Cloud size={18} /> : <HardDrive size={18} />}
+                <LockKeyhole size={18} />
               </span>
               <div>
-                <h2>PocketBase sync</h2>
-                <p>
-                  {mode === 'cloud'
-                    ? 'Your list is stored in your own PocketBase instance.'
-                    : 'Optional. Keep your list on this device, or bring your own PocketBase.'}
-                </p>
+                <h2>Password</h2>
+                <p>You’ll stay signed in on this device.</p>
               </div>
-              <span className={`connection-badge ${mode === 'cloud' ? 'online' : ''}`}>
-                <span className="sync-dot" />
-                {mode === 'cloud' ? 'Connected' : 'Local only'}
-              </span>
             </div>
-
-            {mode === 'cloud' ? (
-              <div className="cloud-connected">
-                <div className="cloud-details">
-                  <div>
-                    <span className="mini-label">Instance</span>
-                    <strong>{syncUrl}</strong>
-                  </div>
-                  <div>
-                    <span className="mini-label">Signed in as</span>
-                    <strong>{user?.email}</strong>
-                  </div>
-                  <div>
-                    <span className="mini-label">Stored there</span>
-                    <strong>
-                      {items.length} items · {savings.length} contributions
-                    </strong>
-                  </div>
-                </div>
-                <div className="cloud-actions">
-                  <button className="button ghost small" type="button" onClick={() => void handleRefresh()} disabled={refreshing || syncing}>
-                    <RefreshCw size={14} className={refreshing || syncing ? 'spin' : ''} /> Sync now
-                  </button>
-                  <button className="button ghost small danger-text" type="button" onClick={disconnectCloud}>
-                    <CloudOff size={14} /> Disconnect
-                  </button>
-                </div>
-                {canCopyToEmptyCloud && (
-                  <div className="copy-prompt">
-                    <Database size={18} />
-                    <div>
-                      <strong>Bring your local list with you?</strong>
-                      <p>
-                        Your PocketBase list is empty, but there are {localCount} items in this
-                        browser. Copy them into the cloud.
-                      </p>
-                    </div>
-                    <button className="button primary small" type="button" onClick={() => void handleCopyLocal()} disabled={copying}>
-                      {copying && <LoaderCircle size={14} className="spin" />}
-                      Copy local data up
-                    </button>
-                  </div>
-                )}
+            <form onSubmit={handlePassword} className="stack-form">
+              {passwordError && <div className="form-error">{passwordError}</div>}
+              <div className="form-row">
+                <label className="field">
+                  <span className="field-label">Current password</span>
+                  <input
+                    className="text-input"
+                    type="password"
+                    value={oldPassword}
+                    onChange={(event) => setOldPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">New password</span>
+                  <input
+                    className="text-input"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                </label>
               </div>
-            ) : (
-              <>
-                <div className="auth-tabs">
-                  <button
-                    className={authMode === 'login' ? 'active' : ''}
-                    type="button"
-                    onClick={() => { setAuthMode('login'); setAuthError('') }}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    className={authMode === 'signup' ? 'active' : ''}
-                    type="button"
-                    onClick={() => { setAuthMode('signup'); setAuthError('') }}
-                  >
-                    Create account
-                  </button>
-                </div>
-
-                <form className="stack-form" onSubmit={handleConnect}>
-                  {authError && <div className="form-error">{authError}</div>}
-                  <label className="field">
-                    <span className="field-label">PocketBase URL</span>
-                    <div className="input-with-icon">
-                      <Database size={16} />
-                      <input
-                        className="text-input"
-                        type="url"
-                        value={url}
-                        onChange={(event) => setUrl(event.target.value)}
-                        placeholder="https://your-instance.pockethost.io"
-                        required
-                      />
-                    </div>
-                    <span className="field-hint">
-                      The address of your PocketBase or PocketHost instance. No trailing slash needed.
-                    </span>
-                  </label>
-                  <div className="form-row">
-                    <label className="field">
-                      <span className="field-label">Email</span>
-                      <input
-                        className="text-input"
-                        type="email"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        placeholder="you@example.com"
-                        required
-                        autoComplete="email"
-                      />
-                    </label>
-                    <label className="field">
-                      <span className="field-label">Password</span>
-                      <div className="input-with-icon">
-                        <LockKeyhole size={15} />
-                        <input
-                          className="text-input"
-                          type="password"
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          placeholder="••••••••"
-                          required
-                          minLength={8}
-                          autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-                        />
-                      </div>
-                    </label>
-                  </div>
-                  {authMode === 'signup' && (
-                    <label className="field">
-                      <span className="field-label">
-                        Name <span className="optional">optional</span>
-                      </span>
-                      <input
-                        className="text-input"
-                        value={accountName}
-                        onChange={(event) => setAccountName(event.target.value)}
-                        placeholder="What should your account be called?"
-                      />
-                    </label>
-                  )}
-                  <div className="settings-save-row">
-                    <span className="field-hint inline-note">
-                      <LockKeyhole size={13} /> Your password is never stored by Someday. The session
-                      lives in this browser.
-                    </span>
-                    <button className="button primary" type="submit" disabled={authBusy}>
-                      {authBusy && <LoaderCircle size={16} className="spin" />}
-                      {authMode === 'login' ? 'Connect' : 'Create account & connect'}
-                    </button>
-                  </div>
-                </form>
-
-                <details className="sync-help">
-                  <summary>
-                    <HelpCircle size={15} /> First time? Set up the PocketBase collections
-                  </summary>
-                  <div className="sync-help-body">
-                    <p>
-                      In your PocketBase admin, import the schema file included in{' '}
-                      <code>pocketbase/collections.json</code> or create three collections with the
-                      API rules below:
-                    </p>
-                    <ul>
-                      <li>
-                        <strong>someday_items</strong> — name, price, category, priority,
-                        target_month, url, notes, status, purchased_on, user
-                      </li>
-                      <li>
-                        <strong>someday_savings</strong> — amount, date, note, item, user
-                      </li>
-                      <li>
-                        <strong>someday_settings</strong> — name, currency, monthly_budget, strategy,
-                        user
-                      </li>
-                    </ul>
-                    <p>
-                      Set list/view/create/update/delete rules to{' '}
-                      <code>@request.auth.id != "" && user = @request.auth.id</code> on each
-                      collection, then create an account in the form.
-                    </p>
-                  </div>
-                </details>
-              </>
-            )}
+              <div className="settings-save-row">
+                <span className="field-hint">At least 8 characters.</span>
+                <button className="button ghost small" type="submit" disabled={passwordBusy}>
+                  {passwordBusy && <LoaderCircle size={15} className="spin" />}
+                  Change password
+                </button>
+              </div>
+            </form>
           </section>
 
           <section className="card settings-card">
@@ -450,7 +254,7 @@ export function SettingsPage() {
               </span>
               <div>
                 <h2>Your data</h2>
-                <p>Take it with you, start over, or play with a sample.</p>
+                <p>Take it with you or start over.</p>
               </div>
             </div>
 
@@ -458,28 +262,24 @@ export function SettingsPage() {
               <div className="data-action-row">
                 <div>
                   <strong>Export everything</strong>
-                  <span>Items, savings history, and preferences as a JSON file.</span>
+                  <span>Lists, items, savings history, and preferences as a JSON file.</span>
                 </div>
-                <button className="button ghost small" type="button" onClick={handleExport} disabled={exportBusy}>
+                <button className="button ghost small" type="button" onClick={handleExport}>
                   <Download size={14} /> Export
                 </button>
               </div>
               <div className="data-action-row">
                 <div>
                   <strong>Import a backup</strong>
-                  <span>
-                    {mode === 'cloud'
-                      ? 'Switch to your local workspace to import a file.'
-                      : 'Replace your local list with a Someday backup.'}
-                  </span>
+                  <span>Adds the items from a Someday backup to your account. Nothing is replaced.</span>
                 </div>
                 <button
                   className="button ghost small"
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  disabled={mode === 'cloud'}
+                  disabled={importBusy}
                 >
-                  <Upload size={14} /> Choose file
+                  {importBusy ? <LoaderCircle size={14} className="spin" /> : <Upload size={14} />} Choose file
                 </button>
                 <input
                   ref={fileRef}
@@ -489,28 +289,22 @@ export function SettingsPage() {
                   onChange={(event) => handleImport(event.target.files?.[0])}
                 />
               </div>
-              {mode === 'local' && (
-                <div className="data-action-row">
-                  <div>
-                    <strong>Try the sample list</strong>
-                    <span>Six lovely things and a little savings history.</span>
-                  </div>
-                  <button className="button ghost small" type="button" onClick={() => setConfirmSample(true)}>
-                    <Sparkles size={14} /> Load sample
-                  </button>
-                </div>
-              )}
               <div className="data-action-row danger-row">
                 <div>
-                  <strong>{mode === 'cloud' ? 'Clear cloud list' : 'Reset this workspace'}</strong>
-                  <span>
-                    {mode === 'cloud'
-                      ? 'Deletes every item and contribution from PocketBase. Your account stays.'
-                      : 'Removes every item, contribution, and preference from this browser.'}
-                  </span>
+                  <strong>Delete every item</strong>
+                  <span>Removes all items and contributions. Your account and lists stay.</span>
                 </div>
                 <button className="button ghost small danger-text" type="button" onClick={() => setConfirmReset(true)}>
-                  <Trash2 size={14} /> {mode === 'cloud' ? 'Clear list' : 'Reset'}
+                  <Trash2 size={14} /> Delete items
+                </button>
+              </div>
+              <div className="data-action-row">
+                <div>
+                  <strong>Sign out</strong>
+                  <span>Your list stays safe in your account.</span>
+                </div>
+                <button className="button ghost small" type="button" onClick={signOut}>
+                  <LogOut size={14} /> Sign out
                 </button>
               </div>
             </div>
@@ -533,10 +327,7 @@ export function SettingsPage() {
               <span>saved over time</span>
             </div>
             <div className="side-divider" />
-            <p>
-              Someday is local-first. Without PocketBase, everything lives in this browser only —
-              export a backup now and then.
-            </p>
+            <p>Your list is saved to your account and stays in step across your devices.</p>
           </section>
 
           <section className="card about-card">
@@ -553,7 +344,7 @@ export function SettingsPage() {
               <li><Check size={13} /> Priority, deadline, or balanced pacing</li>
               <li><Check size={13} /> Target-date math and a finish-by solver</li>
               <li><Check size={13} /> Savings history you can edit or remove</li>
-              <li><Check size={13} /> Optional PocketBase sync, no lock-in</li>
+              <li><Check size={13} /> Synced live between your devices</li>
             </ul>
           </section>
 
@@ -566,26 +357,12 @@ export function SettingsPage() {
       <ConfirmDialog
         open={confirmReset}
         tone="danger"
-        title={mode === 'cloud' ? 'Clear your cloud list?' : 'Reset this workspace?'}
-        description={
-          mode === 'cloud'
-            ? 'Every item and savings contribution in your PocketBase account will be deleted. This cannot be undone.'
-            : 'Every item, contribution, and preference in this browser will be removed. Export a backup first if you might want it back.'
-        }
-        confirmLabel={mode === 'cloud' ? 'Clear everything' : 'Reset everything'}
+        title="Delete every item?"
+        description="Every item and savings contribution in your account will be deleted. This can’t be undone. Export a backup first if you might want it back."
+        confirmLabel="Delete everything"
         onConfirm={() => void handleReset()}
         onClose={() => setConfirmReset(false)}
         busy={resetBusy}
-      />
-      <ConfirmDialog
-        open={confirmSample}
-        tone="danger"
-        title="Replace your list with the sample?"
-        description="This will overwrite your current local items, savings, and preferences. Export a backup first if you want to keep them."
-        confirmLabel="Load the sample"
-        onConfirm={handleSample}
-        onClose={() => setConfirmSample(false)}
-        busy={sampleBusy}
       />
     </div>
   )

@@ -8,17 +8,17 @@ import './styles.css'
 import App from './App'
 import { ToastProvider } from './context/ToastContext'
 import { AppProvider } from './context/AppContext'
-import { UiProvider } from './context/UiContext'
+import { AuthProvider } from './context/AuthContext'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <ToastProvider>
-        <AppProvider>
-          <UiProvider>
+        <AuthProvider>
+          <AppProvider>
             <App />
-          </UiProvider>
-        </AppProvider>
+          </AppProvider>
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   </React.StrictMode>,

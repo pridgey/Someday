@@ -1,10 +1,12 @@
 import type { AppData, Item, Saving, Settings } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
-import { makeSampleData } from './sample'
 
-const ITEMS_KEY = 'someday.items.v1'
-const SAVINGS_KEY = 'someday.savings.v1'
-const SETTINGS_KEY = 'someday.settings.v1'
+// Someday 1.x kept everything in these keys. 2.0 only reads them once, to
+// offer moving that list into an account, and then removes them.
+const LEGACY_ITEMS_KEY = 'someday.items.v1'
+const LEGACY_SAVINGS_KEY = 'someday.savings.v1'
+const LEGACY_SETTINGS_KEY = 'someday.settings.v1'
+const LEGACY_URL_KEY = 'someday.pb.url'
 
 function readJSON<T>(key: string, fallback: T): T {
   try {
@@ -16,27 +18,34 @@ function readJSON<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJSON(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Storage can be unavailable in private browsing; the app still works for this session.
-  }
-}
+type LooseItem = Partial<Item> & { url?: string }
 
-function normalizeItem(raw: Partial<Item>): Item | null {
+function normalizeItem(raw: LooseItem): Item | null {
   if (!raw || typeof raw.name !== 'string' || typeof raw.price !== 'number') return null
   const now = new Date().toISOString()
+  const links = Array.isArray(raw.links)
+    ? raw.links.map(String)
+    : raw.url
+      ? [String(raw.url)]
+      : []
+  const status = raw.status === 'purchased' || raw.status === 'received' ? raw.status : 'planned'
   return {
     id: String(raw.id || crypto.randomUUID()),
+    listId: String(raw.listId ?? ''),
     name: raw.name,
     price: Math.max(0, Math.round(raw.price)),
     category: raw.category || 'Other',
     priority: raw.priority === 'high' || raw.priority === 'low' ? raw.priority : 'medium',
     targetMonth: raw.targetMonth || null,
-    url: raw.url || '',
+    links: links.filter((link) => /^https?:\/\//i.test(link)),
+    details: typeof raw.details === 'string' ? raw.details : '',
     notes: raw.notes || '',
-    status: raw.status === 'purchased' ? 'purchased' : 'planned',
+    image: '',
+    imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : '',
+    // 1.x items were all savings items.
+    saving: typeof raw.saving === 'boolean' ? raw.saving : true,
+    private: Boolean(raw.private),
+    status,
     purchasedOn: raw.purchasedOn || null,
     createdAt: raw.createdAt || now,
     updatedAt: raw.updatedAt || now,
@@ -67,97 +76,88 @@ export function normalizeSettings(raw: Partial<Settings> | null | undefined): Se
   }
 }
 
-export function readLocalData(): AppData {
-  const items = readJSON<Partial<Item>[]>(ITEMS_KEY, [])
-    .map(normalizeItem)
+function normalizeBundle(items: unknown[], savings: unknown[]): Pick<AppData, 'items' | 'savings'> {
+  const normalizedItems = items
+    .map((item) => normalizeItem(item as LooseItem))
     .filter((item): item is Item => Boolean(item))
-  const validIds = new Set(items.map((item) => item.id))
-  const savings = readJSON<Partial<Saving>[]>(SAVINGS_KEY, [])
-    .map(normalizeSaving)
+  const validIds = new Set(normalizedItems.map((item) => item.id))
+  const normalizedSavings = savings
+    .map((entry) => normalizeSaving(entry as Partial<Saving>))
     .filter((entry): entry is Saving => Boolean(entry && validIds.has(entry.itemId)))
-  return {
-    items,
-    savings,
-    settings: normalizeSettings(readJSON<Partial<Settings> | null>(SETTINGS_KEY, null)),
-  }
+  return { items: normalizedItems, savings: normalizedSavings }
 }
 
-export function writeLocalData(data: AppData): void {
-  writeJSON(ITEMS_KEY, data.items)
-  writeJSON(SAVINGS_KEY, data.savings)
-  writeJSON(SETTINGS_KEY, data.settings)
+// ---------------------------------------------------------------- 1.x browser data
+
+export interface LegacyData {
+  items: Item[]
+  savings: Saving[]
+  settings: Settings | null
 }
 
-export function writeLocalItems(items: Item[]): void {
-  writeJSON(ITEMS_KEY, items)
+export function readLegacyData(): LegacyData {
+  const bundle = normalizeBundle(
+    readJSON<unknown[]>(LEGACY_ITEMS_KEY, []),
+    readJSON<unknown[]>(LEGACY_SAVINGS_KEY, []),
+  )
+  const rawSettings = readJSON<Partial<Settings> | null>(LEGACY_SETTINGS_KEY, null)
+  return { ...bundle, settings: rawSettings ? normalizeSettings(rawSettings) : null }
 }
 
-export function writeLocalSavings(savings: Saving[]): void {
-  writeJSON(SAVINGS_KEY, savings)
-}
-
-export function writeLocalSettings(settings: Settings): void {
-  writeJSON(SETTINGS_KEY, settings)
-}
-
-export function clearLocalData(): void {
+export function clearLegacyData(): void {
   try {
-    localStorage.removeItem(ITEMS_KEY)
-    localStorage.removeItem(SAVINGS_KEY)
-    localStorage.removeItem(SETTINGS_KEY)
+    for (const key of [LEGACY_ITEMS_KEY, LEGACY_SAVINGS_KEY, LEGACY_SETTINGS_KEY, LEGACY_URL_KEY]) {
+      localStorage.removeItem(key)
+    }
   } catch {
     // Ignore unavailable storage.
   }
 }
 
-export function localItemCount(): number {
-  return readLocalData().items.length
-}
-
-export function replaceLocalWithSample(): AppData {
-  const data = makeSampleData()
-  writeLocalData(data)
-  return data
-}
+// ---------------------------------------------------------------- backups
 
 export interface ExportBundle {
   app: 'someday'
-  version: 1
+  version: 2
   exportedAt: string
   data: AppData
 }
 
 export function makeExport(data: AppData): ExportBundle {
-  return {
-    app: 'someday',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    data,
-  }
+  return { app: 'someday', version: 2, exportedAt: new Date().toISOString(), data }
 }
 
-export function parseImport(raw: string): AppData {
-  const parsed = JSON.parse(raw) as unknown
+export interface ParsedImport extends Pick<AppData, 'items' | 'savings'> {
+  /** 2.0 backups carry their lists; 1.x backups don't. */
+  lists: Array<{ id: string; name: string }>
+  settings: Settings | null
+}
+
+/** Reads a 1.x or 2.0 backup file. */
+export function parseImport(raw: string): ParsedImport {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error('That file is not valid JSON.')
+  }
   if (!parsed || typeof parsed !== 'object') throw new Error('That file is not valid JSON.')
   const candidate =
     'data' in parsed && parsed.data && typeof parsed.data === 'object'
       ? (parsed as { data: unknown }).data
       : parsed
-  if (!candidate || typeof candidate !== 'object') throw new Error('No app data found in that file.')
-  const record = candidate as Partial<AppData>
+  const record = candidate as { items?: unknown; savings?: unknown; settings?: unknown; lists?: unknown }
   if (!Array.isArray(record.items)) throw new Error('No wishlist items found in that file.')
-  const items = record.items
-    .map((item) => normalizeItem(item as Partial<Item>))
-    .filter((item): item is Item => Boolean(item))
-  const validIds = new Set(items.map((item) => item.id))
-  const savings = Array.isArray(record.savings)
-    ? record.savings
-        .map((entry) => normalizeSaving(entry as Partial<Saving>))
-        .filter((entry): entry is Saving => Boolean(entry && validIds.has(entry.itemId)))
+  const bundle = normalizeBundle(record.items, Array.isArray(record.savings) ? record.savings : [])
+  const lists = Array.isArray(record.lists)
+    ? record.lists
+        .filter((list): list is { id: unknown; name: unknown } => Boolean(list) && typeof list === 'object')
+        .map((list) => ({ id: String(list.id ?? ''), name: String(list.name ?? '').trim().slice(0, 60) }))
+        .filter((list) => list.id && list.name)
     : []
   return {
-    items,
-    savings,
-    settings: normalizeSettings(record.settings as Partial<Settings> | undefined),
+    ...bundle,
+    lists,
+    settings: record.settings ? normalizeSettings(record.settings as Partial<Settings>) : null,
   }
 }

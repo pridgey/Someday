@@ -3,30 +3,33 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Activity,
   CalendarRange,
-  Cloud,
-  HardDrive,
   LayoutDashboard,
+  LogOut,
   ListChecks,
   Plus,
   Settings,
   Sparkles,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
+import { BootScreen } from './Guards'
+import { LegacyImportBanner } from './LegacyImportBanner'
 import { useUi } from '../context/UiContext'
 import { Logo } from './Logo'
 import { formatMoney } from '../lib/money'
 import { currentMonthKey, formatMonth } from '../lib/dates'
 
 const navigation = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/wishlist', label: 'Wishlist', icon: ListChecks, end: false },
-  { to: '/plan', label: 'Plan', icon: CalendarRange, end: false },
-  { to: '/activity', label: 'Activity', icon: Activity, end: false },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false },
+  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/app/wishlist', label: 'Wishlist', icon: ListChecks, end: false },
+  { to: '/app/plan', label: 'Plan', icon: CalendarRange, end: false },
+  { to: '/app/activity', label: 'Activity', icon: Activity, end: false },
+  { to: '/app/settings', label: 'Settings', icon: Settings, end: false },
 ]
 
 export function AppShell() {
-  const { items, settings, mode, ready } = useApp()
+  const { items, settings, ready, loadError, reload } = useApp()
+  const { user, signOut } = useAuth()
   const { openAddItem } = useUi()
   const location = useLocation()
   const activeItems = items.filter((item) => item.status === 'planned')
@@ -53,17 +56,27 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [openAddItem])
 
-  if (!ready) {
+  if (loadError) {
     return (
       <div className="boot-screen">
-        <div className="boot-mark">
+        <div className="boot-mark boot-error">
           <Logo />
           <span className="boot-line" />
-          <p>Gathering your someday list…</p>
+          <p>{loadError}</p>
+          <div className="boot-actions">
+            <button className="button primary small" type="button" onClick={() => void reload()}>
+              Try again
+            </button>
+            <button className="button ghost small" type="button" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
         </div>
       </div>
     )
   }
+
+  if (!ready) return <BootScreen />
 
   return (
     <div className="app-shell">
@@ -104,22 +117,28 @@ export function AppShell() {
             <strong>{formatMoney(settings.monthlyBudget, currency)}</strong>
             <div className="sidebar-budget-meta">
               <span>{formatMonth(currentMonthKey())}</span>
-              <NavLink to="/plan">Adjust →</NavLink>
+              <NavLink to="/app/plan">Adjust →</NavLink>
             </div>
           </div>
-          <NavLink to="/settings" className={`sync-chip ${mode === 'cloud' ? 'is-cloud' : ''}`}>
-            <span className="sync-dot" />
-            {mode === 'cloud' ? <Cloud size={14} /> : <HardDrive size={14} />}
-            <span>{mode === 'cloud' ? 'PocketBase synced' : 'Local workspace'}</span>
-          </NavLink>
+          <div className="account-chip">
+            <NavLink to="/app/settings" className="account-chip-who" title={user?.email}>
+              <span className="account-avatar" aria-hidden="true">
+                {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="account-chip-name">{user?.name || user?.email}</span>
+            </NavLink>
+            <button className="account-signout" type="button" onClick={signOut} aria-label="Sign out" title="Sign out">
+              <LogOut size={15} />
+            </button>
+          </div>
         </div>
       </aside>
 
       <header className="mobile-header">
         <Logo />
         <div className="mobile-header-actions">
-          <NavLink to="/settings" className={`icon-button subtle ${mode === 'cloud' ? 'is-cloud' : ''}`} aria-label="Sync settings">
-            {mode === 'cloud' ? <Cloud size={18} /> : <HardDrive size={18} />}
+          <NavLink to="/app/settings" className="icon-button subtle account-avatar-button" aria-label="Your account">
+            {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
           </NavLink>
           <button className="icon-button solid" type="button" onClick={openAddItem} aria-label="Add something">
             <Plus size={19} />
@@ -129,6 +148,7 @@ export function AppShell() {
 
       <main className="main">
         <div className="page-wrap" key={destination?.to ?? location.pathname}>
+          <LegacyImportBanner />
           <Outlet />
         </div>
       </main>
