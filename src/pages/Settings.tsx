@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   LogOut,
+  Smartphone,
   Trash2,
   Upload,
   UserRound,
@@ -21,6 +22,7 @@ import { currentMonthKey, todayISO } from '../lib/dates'
 import { currencySymbol, formatMoney } from '../lib/money'
 import { makeExport } from '../lib/storage'
 import { friendlyError } from '../lib/pocketbase'
+import { ANDROID_APK_URL } from '../lib/android'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeader } from '../components/PageHeader'
 
@@ -377,6 +379,17 @@ export function SettingsPage() {
             </div>
             <div className="side-divider" />
             <p>Your list is saved to your account and stays in step across your devices.</p>
+          </section>
+
+          <section className="card about-card">
+            <span className="mini-label">
+              <Smartphone size={14} /> On your phone
+            </span>
+            <h3>Someday for Android.</h3>
+            <p>The same list, savings and gift links in a native app. It updates itself when there’s a new build.</p>
+            <a className="button ghost small" href={ANDROID_APK_URL}>
+              <Download size={14} /> Download the app
+            </a>
           </section>
 
           <section className="card about-card">

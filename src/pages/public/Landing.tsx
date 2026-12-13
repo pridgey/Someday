@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, EyeOff, Gift, Link2, ListChecks, Lock, PiggyBank, RefreshCw } from 'lucide-react'
+import { ArrowRight, Check, EyeOff, Gift, Link2, ListChecks, Lock, PiggyBank, RefreshCw, Smartphone } from 'lucide-react'
 import { Logo } from '../../components/Logo'
+import { ANDROID_APK_URL } from '../../lib/android'
 
 export function Landing() {
   return (
@@ -172,9 +173,15 @@ export function Landing() {
           <h2>
             Start with the next thing you <em>want.</em>
           </h2>
-          <Link className="button primary" to="/signup">
-            Create your list <ArrowRight size={16} />
-          </Link>
+          <div className="landing-actions">
+            <Link className="button primary" to="/signup">
+              Create your list <ArrowRight size={16} />
+            </Link>
+            <a className="button ghost" href={ANDROID_APK_URL}>
+              <Smartphone size={16} /> Get the Android app
+            </a>
+          </div>
+          <p className="landing-fineprint">The Android app installs straight from GitHub. Android 9 or newer.</p>
         </section>
       </main>
 

@@ -71,11 +71,13 @@ jobs:
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           ./gradlew assembleRelease --no-daemon -PbuildNumber=$BUILD
           mkdir -p out && mv app/build/outputs/apk/release/app-release.apk "out/Someday-$BUILD.apk"
+          # A fixed name too, for the website's download link (the updater ignores it).
+          cp "out/Someday-$BUILD.apk" out/Someday.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: android/out/Someday-*.apk
+          path: android/out/Someday-[0-9]*.apk
           archive: false
           if-no-files-found: error
 

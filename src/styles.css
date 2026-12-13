@@ -6095,6 +6095,15 @@ svg {
   color: #f8f5e9;
 }
 
+.landing-cta .landing-actions {
+  justify-content: center;
+  margin-top: 0;
+}
+
+.landing-cta .landing-fineprint {
+  margin: -8px 0 0;
+}
+
 .landing-cta {
   display: flex;
   flex-direction: column;
