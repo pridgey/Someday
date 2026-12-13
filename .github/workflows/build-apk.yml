@@ -66,8 +66,11 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }}
-          mkdir -p out && mv app/build/outputs/apk/release/app-release.apk "out/Someday-${{ github.run_number }}.apk"
+          # Build numbers start above the first hand-installed test builds (1 and 2).
+          BUILD=$((GITHUB_RUN_NUMBER + 10))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          ./gradlew assembleRelease --no-daemon -PbuildNumber=$BUILD
+          mkdir -p out && mv app/build/outputs/apk/release/app-release.apk "out/Someday-$BUILD.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -91,6 +94,6 @@ jobs:
           } > notes.md
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest out/*.apk \
-            --title "Someday (build ${{ github.run_number }})" \
+            --title "Someday (build $BUILD)" \
             --notes-file notes.md \
             --target "${{ github.sha }}"
