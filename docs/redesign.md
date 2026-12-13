@@ -21,9 +21,9 @@ Accounts are required, on `https://someday.pockethost.io`. Local-only mode and t
 | --- | --- |
 | `/` | Landing page (signed in → `/app`) |
 | `/login`, `/signup`, `/reset` | Auth |
-| `/app` | Home: savings summary, recently added, your lists |
+| `/app` | Home: savings summary (or an invite to start saving), your lists as tiles, a gift link tile, recently added, recent savings |
 | `/app/lists/:id` | One list's items (also "All wants") with search and simple filters |
-| `/app/savings` | Plan and ledger, for items flagged "saving for this" |
+| `/app/savings` | Plan and ledger, for items flagged "saving for this". The old `/app/plan` and `/app/activity` redirect here. |
 | `/app/share` | Gift link wizard |
 | `/app/settings` | Name, currency, monthly set-aside, regenerate share key, export, account |
 | `/u/:key` | **Public gift page** (no account) |

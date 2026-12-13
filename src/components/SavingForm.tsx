@@ -1,12 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, LoaderCircle, Plus, Sparkles } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../context/ToastContext'
-import { useUi } from '../context/UiContext'
 import { friendlyError } from '../lib/pocketbase'
 import { monthsAvailable, todayISO } from '../lib/dates'
 import { currencySymbol, formatMoney, parseMoney } from '../lib/money'
-import { savingsForItem, sortForStrategy } from '../lib/planner'
+import { isSavingFor, savingsForItem, sortForStrategy } from '../lib/planner'
 import { ProgressBar } from './ProgressBar'
 import { Sheet } from './Sheet'
 
@@ -19,12 +19,16 @@ export function SavingForm({
   initialItemId?: string
   onClose: () => void
 }) {
-  const { items, savings, settings, addSaving } = useApp()
-  const { openAddItem } = useUi()
+  const { items, savings, settings, addSaving, updateItem } = useApp()
+  const navigate = useNavigate()
   const { toast } = useToast()
   const active = useMemo(
-    () => sortForStrategy(items.filter((item) => item.status === 'planned'), settings.strategy),
-    [items, settings.strategy],
+    () =>
+      sortForStrategy(
+        items.filter((item) => isSavingFor(item) || (item.id === initialItemId && item.status === 'planned')),
+        settings.strategy,
+      ),
+    [items, settings.strategy, initialItemId],
   )
   const defaultItem = active.find((item) => item.id === initialItemId) ?? active[0]
   const [itemId, setItemId] = useState(defaultItem?.id ?? '')
@@ -47,17 +51,17 @@ export function SavingForm({
       <Sheet open onClose={onClose} eyebrow="Savings" title="Add a little to the fund">
         <div className="sheet-empty">
           <Sparkles size={28} />
-          <h3>Your list is empty</h3>
-          <p>Add something you are saving for, then you can start putting money aside.</p>
+          <h3>Nothing you’re saving for yet</h3>
+          <p>Switch on “Saving for this” for anything on your list, then you can start putting money aside.</p>
           <button
             className="button primary"
             type="button"
             onClick={() => {
               onClose()
-              openAddItem()
+              navigate('/app/wants')
             }}
           >
-            <Plus size={16} /> Add something
+            <ArrowRight size={16} /> Go to your wants
           </button>
           <button className="button ghost" type="button" onClick={onClose}>
             Not now
@@ -78,6 +82,8 @@ export function SavingForm({
     setBusy(true)
     try {
       await addSaving({ itemId: selected.id, amount: cents, date, note: note.trim() })
+      // Putting money toward something means you're saving for it.
+      if (!selected.saving) await updateItem(selected.id, { saving: true })
       toast(`${formatMoney(cents, settings.currency)} tucked away for ${selected.name}.`)
       onClose()
     } catch (caught) {

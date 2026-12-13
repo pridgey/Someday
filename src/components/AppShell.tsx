@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Activity,
-  CalendarRange,
   Gift,
   LayoutDashboard,
   LogOut,
   ListChecks,
+  PiggyBank,
   Plus,
   Settings,
   Sparkles,
@@ -24,8 +23,7 @@ import { currentMonthKey, formatMonth } from '../lib/dates'
 const navigation = [
   { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/app/wants', label: 'Wants', icon: ListChecks, end: false },
-  { to: '/app/plan', label: 'Plan', icon: CalendarRange, end: false },
-  { to: '/app/activity', label: 'Activity', icon: Activity, end: false },
+  { to: '/app/savings', label: 'Savings', icon: PiggyBank, end: false },
   { to: '/app/settings', label: 'Settings', icon: Settings, end: false },
 ]
 
@@ -147,7 +145,7 @@ export function AppShell() {
             <strong>{formatMoney(settings.monthlyBudget, currency)}</strong>
             <div className="sidebar-budget-meta">
               <span>{formatMonth(currentMonthKey())}</span>
-              <NavLink to="/app/plan">Adjust →</NavLink>
+              <NavLink to="/app/savings">Adjust →</NavLink>
             </div>
           </div>
           <div className="account-chip">

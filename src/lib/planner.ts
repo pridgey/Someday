@@ -38,6 +38,11 @@ export interface Plan {
 
 const priorityRank: Record<Priority, number> = { high: 0, medium: 1, low: 2 }
 
+/** Open items with "Saving for this" switched on: the only ones the plan covers. */
+export function isSavingFor(item: Item): boolean {
+  return item.status === 'planned' && item.saving
+}
+
 export function savingsForItem(savings: Saving[], itemId: string): number {
   return savings
     .filter((entry) => entry.itemId === itemId)
@@ -240,6 +245,7 @@ export function buildPlan(
   strategy: Strategy,
   fromMonth = currentMonthKey(),
 ): Plan {
+  items = items.filter(isSavingFor)
   const plannerItems = makePlannerItems(items, savings, strategy, fromMonth)
   const activeSource = items.filter((item) => item.status === 'planned')
   const savedTotal = activeSource.reduce((sum, item) => sum + savingsForItem(savings, item.id), 0)

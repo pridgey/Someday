@@ -4,8 +4,7 @@ import { PublicOnly, RequireAuth } from './components/Guards'
 import { UiProvider } from './context/UiContext'
 import { Dashboard } from './pages/Dashboard'
 import { Wants } from './pages/Wants'
-import { Plan } from './pages/Plan'
-import { Activity } from './pages/Activity'
+import { Savings } from './pages/Savings'
 import { SettingsPage } from './pages/Settings'
 import { AuthPage } from './pages/public/AuthPage'
 import { Landing } from './pages/public/Landing'
@@ -34,8 +33,9 @@ export default function App() {
         <Route path="wants" element={<Wants />} />
         <Route path="lists/:listId" element={<Wants />} />
         <Route path="wishlist" element={<Navigate to="/app/wants" replace />} />
-        <Route path="plan" element={<Plan />} />
-        <Route path="activity" element={<Activity />} />
+        <Route path="savings" element={<Savings />} />
+        <Route path="plan" element={<Navigate to="/app/savings" replace />} />
+        <Route path="activity" element={<Navigate to="/app/savings" replace />} />
         <Route path="share" element={<ShareWizard />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />

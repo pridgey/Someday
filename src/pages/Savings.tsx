@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   CalendarCheck,
@@ -6,9 +7,9 @@ import {
   Check,
   ChevronRight,
   Gauge,
-  Leaf,
-  ListOrdered,
+  PiggyBank,
   Plus,
+  ListOrdered,
   Scale,
   Sparkles,
   Target,
@@ -20,11 +21,12 @@ import { useUi } from '../context/UiContext'
 import type { Strategy } from '../types'
 import { addMonths, currentMonthKey, formatMonth } from '../lib/dates'
 import { currencySymbol, formatMoney, parseMoney, toMajorUnits } from '../lib/money'
-import { buildPlan, requiredMonthlyForFinish } from '../lib/planner'
+import { buildPlan, isSavingFor, requiredMonthlyForFinish } from '../lib/planner'
 import { CategoryIcon } from '../components/CategoryIcon'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { ProgressBar } from '../components/ProgressBar'
+import { SavingsLedger } from '../components/SavingsLedger'
 
 const strategies: Array<{
   value: Strategy
@@ -52,9 +54,9 @@ const strategies: Array<{
   },
 ]
 
-export function Plan() {
+export function Savings() {
   const { items, savings, settings, updateSettings } = useApp()
-  const { openAddItem, openSaving } = useUi()
+  const { openSaving } = useUi()
   const { toast } = useToast()
   const [budgetDraft, setBudgetDraft] = useState(toMajorUnits(settings.monthlyBudget))
   const [finishMonth, setFinishMonth] = useState(addMonths(currentMonthKey(), 12))
@@ -63,7 +65,7 @@ export function Plan() {
     () => buildPlan(items, savings, budget, settings.strategy),
     [items, savings, budget, settings.strategy],
   )
-  const activeItems = items.filter((item) => item.status === 'planned')
+  const activeItems = items.filter(isSavingFor)
   const currency = settings.currency
   const symbol = currencySymbol(currency)
   const fundedPercent =
@@ -94,33 +96,25 @@ export function Plan() {
     return (
       <div className="page plan-page">
         <PageHeader
-          eyebrow="The plan"
+          eyebrow="Savings"
           title={
             <>
               Turn wanting into <em>a when.</em>
             </>
           }
-          description="A loose monthly route through your list. No spreadsheets, no guilt."
-          actions={
-            <button className="button primary" type="button" onClick={() => openAddItem()}>
-              <Plus size={17} /> Add something
-            </button>
-          }
+          description="A loose monthly plan for the things you’re saving up for. No spreadsheets, no guilt."
         />
         <EmptyState
-          icon={Leaf}
-          title={items.length > 0 ? 'Your list is complete.' : 'Nothing to plan for yet.'}
-          description={
-            items.length > 0
-              ? 'Every open wish has been bought. Add something new when it finds you.'
-              : 'Add a thing or two to your wishlist and this page will turn them into a monthly route.'
-          }
+          icon={PiggyBank}
+          title="Nothing you’re saving for yet."
+          description="Most wants can wait for a birthday. For the ones you’ll buy yourself, switch on “Saving for this” and they’ll get a monthly plan here."
           action={
-            <button className="button primary" type="button" onClick={() => openAddItem()}>
-              <Plus size={16} /> Add something
-            </button>
+            <Link className="button primary" to="/app/wants">
+              Choose from your wants <ArrowRight size={16} />
+            </Link>
           }
         />
+        {savings.length > 0 && <SavingsLedger />}
       </div>
     )
   }
@@ -128,15 +122,15 @@ export function Plan() {
   return (
     <div className="page plan-page">
       <PageHeader
-        eyebrow="The plan"
+        eyebrow="Savings"
         title={
           <>
             Turn wanting into <em>a when.</em>
           </>
         }
-        description="Choose a monthly amount. We will do the quiet math of getting you there."
+        description="For the things you’re saving for. Choose a monthly amount and we’ll do the quiet math."
         actions={
-          <button className="button ghost" type="button" onClick={() => openSaving()}>
+          <button className="button primary" type="button" onClick={() => openSaving()}>
             <Wallet size={16} /> Add savings
           </button>
         }
@@ -240,7 +234,7 @@ export function Plan() {
               {budget <= 0
                 ? 'Add a monthly amount and the roadmap on this page will come to life.'
                 : plan.allFunded && plan.completionMonth
-                  ? `At ${formatMoney(budget, currency)} a month, every open thing on your list has a home.`
+                  ? `At ${formatMoney(budget, currency)} a month, everything you’re saving for has a home.`
                   : `At this pace, the plan keeps rolling. A slightly larger monthly amount will bring the finish line closer.`}
             </p>
           </div>
@@ -251,7 +245,7 @@ export function Plan() {
               <strong>{formatMoney(plan.totalRemaining, currency)}</strong>
             </div>
             <div>
-              <span>Open things</span>
+              <span>Saving for</span>
               <strong>{activeItems.length}</strong>
             </div>
             <div>
@@ -293,7 +287,7 @@ export function Plan() {
         <div className="solver-copy">
           <span className="mini-label">Work backwards</span>
           <h3>
-            Finish the whole list by{' '}
+            Have it all by{' '}
             <input
               type="month"
               className="month-inline"
@@ -362,7 +356,7 @@ export function Plan() {
               <h3>{budget <= 0 ? 'Your roadmap is waiting for a number.' : 'No purchase months yet.'}</h3>
               <p>
                 {budget <= 0
-                  ? 'Set a monthly amount above and every open thing will find its place in time.'
+                  ? 'Set a monthly amount above and everything you’re saving for will find its place in time.'
                   : 'Add a little more each month, or lower a price, to bring the first purchase into view.'}
               </p>
             </div>
@@ -420,7 +414,7 @@ export function Plan() {
             <span className="mini-label">
               <ListOrdered size={14} /> Funding order
             </span>
-            <span className="queue-count">{plan.activeItems.length} open</span>
+            <span className="queue-count">{plan.activeItems.length} saving for</span>
           </div>
           <div className="queue-list">
             {plan.activeItems.map((entry, index) => (
@@ -469,6 +463,8 @@ export function Plan() {
           </div>
         </section>
       </div>
+
+      <SavingsLedger />
     </div>
   )
 }
