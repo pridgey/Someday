@@ -28,8 +28,6 @@ const KNOWN_STORES: Array<[RegExp, string]> = [
   [/(^|\.)uniqlo\.com$/, 'Uniqlo'],
   [/(^|\.)lego\.com$/, 'LEGO'],
   [/(^|\.)sephora\.com$/, 'Sephora'],
-  [/(^|\.)williams-sonoma\.com$/, 'Williams Sonoma'],
-  [/(^|\.)crateandbarrel\.com$/, 'Crate & Barrel'],
   [/(^|\.)kohls\.com$/, 'Kohl’s'],
   [/(^|\.)macys\.com$/, 'Macy’s'],
   [/(^|\.)dickssportinggoods\.com$/, 'Dick’s'],
