@@ -107,7 +107,7 @@ export function Activity() {
           title="Your savings story starts here."
           description="Add something to your wishlist, then record the first amount you set aside. Even a small beginning is a beginning."
           action={
-            <button className="button primary" type="button" onClick={openAddItem}>
+            <button className="button primary" type="button" onClick={() => openAddItem()}>
               Add something first
             </button>
           }
@@ -273,7 +273,7 @@ export function Activity() {
               <span className="mini-label">
                 <Check size={14} /> Bought so far
               </span>
-              <Link className="text-link" to="/app/wishlist">
+              <Link className="text-link" to="/app/wants">
                 History <ArrowRight size={13} />
               </Link>
             </div>
@@ -285,7 +285,7 @@ export function Activity() {
             ) : (
               <div className="bought-list">
                 {purchased.slice(0, 4).map((item) => (
-                  <Link to="/app/wishlist" className="bought-row" key={item.id}>
+                  <Link to="/app/wants" className="bought-row" key={item.id}>
                     <CategoryIcon category={item.category} size="small" />
                     <div>
                       <strong>{item.name}</strong>

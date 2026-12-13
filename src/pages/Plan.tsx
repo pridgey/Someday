@@ -102,7 +102,7 @@ export function Plan() {
           }
           description="A loose monthly route through your list. No spreadsheets, no guilt."
           actions={
-            <button className="button primary" type="button" onClick={openAddItem}>
+            <button className="button primary" type="button" onClick={() => openAddItem()}>
               <Plus size={17} /> Add something
             </button>
           }
@@ -116,7 +116,7 @@ export function Plan() {
               : 'Add a thing or two to your wishlist and this page will turn them into a monthly route.'
           }
           action={
-            <button className="button primary" type="button" onClick={openAddItem}>
+            <button className="button primary" type="button" onClick={() => openAddItem()}>
               <Plus size={16} /> Add something
             </button>
           }

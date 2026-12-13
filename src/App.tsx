@@ -3,7 +3,7 @@ import { AppShell } from './components/AppShell'
 import { PublicOnly, RequireAuth } from './components/Guards'
 import { UiProvider } from './context/UiContext'
 import { Dashboard } from './pages/Dashboard'
-import { Wishlist } from './pages/Wishlist'
+import { Wants } from './pages/Wants'
 import { Plan } from './pages/Plan'
 import { Activity } from './pages/Activity'
 import { SettingsPage } from './pages/Settings'
@@ -28,7 +28,9 @@ export default function App() {
         }
       >
         <Route index element={<Dashboard />} />
-        <Route path="wishlist" element={<Wishlist />} />
+        <Route path="wants" element={<Wants />} />
+        <Route path="lists/:listId" element={<Wants />} />
+        <Route path="wishlist" element={<Navigate to="/app/wants" replace />} />
         <Route path="plan" element={<Plan />} />
         <Route path="activity" element={<Activity />} />
         <Route path="settings" element={<SettingsPage />} />

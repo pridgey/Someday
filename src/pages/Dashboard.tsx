@@ -55,7 +55,7 @@ export function Dashboard() {
   const upcoming = plan.timeline.filter((event) => event.month > currentMonthKey()).slice(0, 3)
 
   if (items.length === 0) {
-    return <DashboardWelcome onAdd={openAddItem} />
+    return <DashboardWelcome onAdd={() => openAddItem()} />
   }
 
   return (
@@ -70,7 +70,7 @@ export function Dashboard() {
         }
         description="A slow, steady route to the things you actually want."
         actions={
-          <button className="button primary" type="button" onClick={openAddItem}>
+          <button className="button primary" type="button" onClick={() => openAddItem()}>
             <Plus size={17} /> Add something
           </button>
         }
@@ -127,7 +127,7 @@ export function Dashboard() {
               <Sparkles size={24} />
               <h3>Everything is bought.</h3>
               <p>Add something new when the next want comes along.</p>
-              <button className="button primary small" type="button" onClick={openAddItem}>
+              <button className="button primary small" type="button" onClick={() => openAddItem()}>
                 <Plus size={15} /> Add something
               </button>
             </div>
@@ -258,7 +258,7 @@ export function Dashboard() {
 
               <div className="next-up-actions">
                 {nextUp.readyNow ? (
-                  <Link className="button primary" to="/app/wishlist">
+                  <Link className="button primary" to="/app/wants">
                     <CircleDollarSign size={16} /> Ready to buy
                   </Link>
                 ) : (
@@ -270,7 +270,7 @@ export function Dashboard() {
                     <Wallet size={16} /> Add savings
                   </button>
                 )}
-                <Link className="button ghost" to="/app/wishlist">
+                <Link className="button ghost" to="/app/wants">
                   View details
                 </Link>
               </div>
@@ -278,7 +278,7 @@ export function Dashboard() {
           ) : (
             <div className="mini-empty">
               <p>Nothing left to save for. Add your next want when it finds you.</p>
-              <button className="text-button" type="button" onClick={openAddItem}>
+              <button className="text-button" type="button" onClick={() => openAddItem()}>
                 Add something <ArrowRight size={14} />
               </button>
             </div>
@@ -378,7 +378,7 @@ export function Dashboard() {
             <span className="mini-label">
               <Target size={14} /> Your list
             </span>
-            <Link className="text-link" to="/app/wishlist">
+            <Link className="text-link" to="/app/wants">
               See all {items.length} <ArrowRight size={14} />
             </Link>
           </div>
@@ -386,7 +386,7 @@ export function Dashboard() {
             {activeItems.slice(0, 3).map((item) => {
               const saved = savingsForItem(savings, item.id)
               return (
-                <Link to="/app/wishlist" className="preview-item" key={item.id}>
+                <Link to="/app/wants" className="preview-item" key={item.id}>
                   <CategoryIcon category={item.category} size="small" />
                   <span className="preview-item-name">{item.name}</span>
                   <span className="preview-item-progress">

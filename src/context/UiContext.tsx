@@ -3,10 +3,10 @@ import type { Item } from '../types'
 import { ItemForm } from '../components/ItemForm'
 import { SavingForm } from '../components/SavingForm'
 
-type ItemSheet = { type: 'add' } | { type: 'edit'; item: Item } | null
+type ItemSheet = { type: 'add'; listId?: string } | { type: 'edit'; item: Item } | null
 
 interface UiContextValue {
-  openAddItem: () => void
+  openAddItem: (listId?: string) => void
   openEditItem: (item: Item) => void
   openSaving: (itemId?: string) => void
 }
@@ -19,7 +19,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UiContextValue>(
     () => ({
-      openAddItem: () => setItemSheet({ type: 'add' }),
+      openAddItem: (listId?: string) => setItemSheet({ type: 'add', listId }),
       openEditItem: (item: Item) => setItemSheet({ type: 'edit', item }),
       openSaving: (itemId?: string) => setSavingSheet({ itemId }),
     }),
@@ -32,6 +32,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {itemSheet && (
         <ItemForm
           item={itemSheet.type === 'edit' ? itemSheet.item : undefined}
+          defaultListId={itemSheet.type === 'add' ? itemSheet.listId : undefined}
           onClose={() => setItemSheet(null)}
         />
       )}
