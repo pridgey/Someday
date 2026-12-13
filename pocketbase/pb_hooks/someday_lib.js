@@ -145,6 +145,8 @@ function publicItem(record, claim, yourHashes) {
     image: image ? `/api/files/${record.collection().id}/${record.id}/${image}` : '',
     imageUrl: record.getString('image_url'),
     claimed: !!claim,
+    // Lets other givers see who has it covered ("Mom's getting this").
+    claimedBy: claim ? claim.getString('name') : '',
     claimedByYou: !!claim && !!yourHashes[claim.getString('token_hash')],
   }
 }

@@ -34,9 +34,9 @@ Accounts are required, on `https://someday.pockethost.io`. Local-only mode and t
 
 ### Wizard (three steps, none of them showing items)
 
-1. **Lists.** Tick the lists to include. All are ticked by default.
+1. **Lists.** "All my lists" is ticked by default and leaves `lists` off the URL, so lists made later are included too. Untick it to pick specific lists.
 2. **Price.** Choose Any, Under $25, Under $50 or Under $100, or set a custom maximum.
-3. **Link.** Add an optional title ("Christmas") and press **Copy link**, or use the share sheet on mobile.
+3. **Link.** Add an optional title ("Christmas", or one of the suggestions), check the one-line summary ("Christmas · Kitchen and Books · under $50") and press **Copy link**, or use the share sheet on mobile.
 
 The only feedback is a warning if the choices match nothing ("This link would show an empty page").
 
@@ -54,7 +54,10 @@ The only feedback is a warning if the choices match nothing ("This link would sh
 - Each item card shows a photo, name, price and details, then:
   - **Buy links**: each saved link appears as a button labelled from its domain (amazon.com → *Amazon*, microcenter.com → *Micro Center*, anything else → the bare domain).
   - **If there are no links**: "Search for it at" Amazon · Target · Walmart · Best Buy · Google Shopping. Each one opens that store's search for the item name.
-  - **I'm getting this**: asks for an optional name, then shows "You're getting this · Undo". Items someone else claimed are dimmed ("Someone's got this") and move to the bottom.
+  - **I'm getting this**: asks for an optional name, then shows "You're getting this · Undo". Items someone else claimed are dimmed ("Aunt Sam's getting this", or "Someone's getting this" with no name) and move to the bottom.
+- Price chips (Everything, Under $25, $25–$75, $75+) appear when the items span more than one band.
+- When the signed-in owner opens their own link, a spoiler warning comes first: "Back to my list" or "Show me anyway".
+- A replaced or unknown key shows "This link isn't active."
 - Mobile-first, `noindex`.
 
 ### Claims
@@ -62,6 +65,7 @@ The only feedback is a warning if the choices match nothing ("This link would sh
 - One claim per item, shared across all links.
 - A claim ends when the claimer undoes it, or when you mark the item bought or received.
 - Claims are stored where only the server can read them. No API rule lets the owner (or anyone) read them directly.
+- Undo works from the browser that made the claim: the server returns a token, which the page keeps in `localStorage`. Only a hash of the token is stored.
 
 ## 4. Data (PocketBase)
 

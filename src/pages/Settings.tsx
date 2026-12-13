@@ -3,6 +3,7 @@ import {
   Check,
   Database,
   Download,
+  Gift,
   KeyRound,
   LoaderCircle,
   LockKeyhole,
@@ -12,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { CURRENCIES } from '../types'
@@ -24,7 +26,7 @@ import { PageHeader } from '../components/PageHeader'
 
 export function SettingsPage() {
   const { items, savings, settings, updateSettings, importBackup, exportData, clearAll } = useApp()
-  const { user, changePassword, signOut } = useAuth()
+  const { user, changePassword, signOut, regenerateShareKey } = useAuth()
   const { toast } = useToast()
   const [name, setName] = useState(settings.name)
   const [currency, setCurrency] = useState(settings.currency)
@@ -36,6 +38,8 @@ export function SettingsPage() {
   const [importBusy, setImportBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
+  const [confirmKey, setConfirmKey] = useState(false)
+  const [keyBusy, setKeyBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -120,6 +124,19 @@ export function SettingsPage() {
     reader.readAsText(file)
   }
 
+  async function handleRegenerate() {
+    setKeyBusy(true)
+    try {
+      await regenerateShareKey()
+      setConfirmKey(false)
+      toast('Done. Every gift link you sent before has stopped working.')
+    } catch (error) {
+      toast(friendlyError(error), 'error')
+    } finally {
+      setKeyBusy(false)
+    }
+  }
+
   async function handleReset() {
     setResetBusy(true)
     try {
@@ -198,6 +215,38 @@ export function SettingsPage() {
                 </button>
               </div>
             </form>
+          </section>
+
+          <section className="card settings-card">
+            <div className="settings-card-head">
+              <span className="settings-icon">
+                <Gift size={18} />
+              </span>
+              <div>
+                <h2>Gift links</h2>
+                <p>Links you send are built from your private share key.</p>
+              </div>
+            </div>
+            <div className="data-actions">
+              <div className="data-action-row">
+                <div>
+                  <strong>Make a gift link</strong>
+                  <span>Pick lists and a price limit, then copy the link.</span>
+                </div>
+                <Link className="button ghost small" to="/app/share">
+                  <Gift size={14} /> Open
+                </Link>
+              </div>
+              <div className="data-action-row danger-row">
+                <div>
+                  <strong>Reset all gift links</strong>
+                  <span>Every link you’ve sent stops working. Claims on your items stay put.</span>
+                </div>
+                <button className="button ghost small danger-text" type="button" onClick={() => setConfirmKey(true)}>
+                  Reset links
+                </button>
+              </div>
+            </div>
           </section>
 
           <section className="card settings-card">
@@ -354,6 +403,16 @@ export function SettingsPage() {
         </aside>
       </div>
 
+      <ConfirmDialog
+        open={confirmKey}
+        tone="danger"
+        title="Reset all gift links?"
+        description="Anyone holding a link you’ve sent will see “This link isn’t active.” You can make new links straight away."
+        confirmLabel="Reset links"
+        onConfirm={() => void handleRegenerate()}
+        onClose={() => setConfirmKey(false)}
+        busy={keyBusy}
+      />
       <ConfirmDialog
         open={confirmReset}
         tone="danger"

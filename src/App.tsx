@@ -9,6 +9,8 @@ import { Activity } from './pages/Activity'
 import { SettingsPage } from './pages/Settings'
 import { AuthPage } from './pages/public/AuthPage'
 import { Landing } from './pages/public/Landing'
+import { GiftPage } from './pages/public/GiftPage'
+import { ShareWizard } from './pages/ShareWizard'
 
 export default function App() {
   return (
@@ -17,6 +19,7 @@ export default function App() {
       <Route path="/login" element={<PublicOnly><AuthPage key="login" mode="login" /></PublicOnly>} />
       <Route path="/signup" element={<PublicOnly><AuthPage key="signup" mode="signup" /></PublicOnly>} />
       <Route path="/reset" element={<AuthPage key="reset" mode="reset" />} />
+      <Route path="/u/:key" element={<GiftPage />} />
       <Route
         path="/app"
         element={
@@ -33,6 +36,7 @@ export default function App() {
         <Route path="wishlist" element={<Navigate to="/app/wants" replace />} />
         <Route path="plan" element={<Plan />} />
         <Route path="activity" element={<Activity />} />
+        <Route path="share" element={<ShareWizard />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>

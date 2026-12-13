@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   CalendarRange,
+  Gift,
   LayoutDashboard,
   LogOut,
   ListChecks,
@@ -93,6 +94,9 @@ export function AppShell() {
             Add something
             <span className="key-hint">N</span>
           </button>
+          <NavLink className={({ isActive }) => `sidebar-gift ${isActive ? 'active' : ''}`} to="/app/share">
+            <Gift size={16} /> Make a gift link
+          </NavLink>
         </div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
@@ -163,6 +167,9 @@ export function AppShell() {
       <header className="mobile-header">
         <Logo />
         <div className="mobile-header-actions">
+          <NavLink to="/app/share" className="icon-button subtle" aria-label="Make a gift link">
+            <Gift size={18} />
+          </NavLink>
           <NavLink to="/app/settings" className="icon-button subtle account-avatar-button" aria-label="Your account">
             {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
           </NavLink>

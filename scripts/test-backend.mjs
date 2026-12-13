@@ -255,7 +255,8 @@ async function main() {
   page = await publicGet(aliceKey, '', [first.body.token])
   claimed = page.body.items.find((entry) => entry.id === knife.id)
   check(claimed.claimedByYou === true, 'the claimer sees it as theirs')
-  check(!('name' in claimed) || claimed.name === 'Chef knife', 'claimer names are never sent')
+  check(claimed.claimedBy === 'Mom', 'other givers see who claimed it')
+  check(!('token_hash' in claimed) && !('token' in claimed), 'claim tokens are never sent')
 
   check((await unclaim(aliceKey, knife.id, '')) === 403, 'undo needs the token')
   check((await unclaim(aliceKey, knife.id, 'x'.repeat(40))) === 403, 'undo rejects a wrong token')

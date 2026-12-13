@@ -1,4 +1,4 @@
-import PocketBase, { type RecordModel, type RecordSubscription } from 'pocketbase'
+import PocketBase, { ClientResponseError, type RecordModel, type RecordSubscription } from 'pocketbase'
 import type {
   AppData,
   Item,
@@ -329,6 +329,21 @@ export async function saveSettings(
 }
 
 /** Copies a 1.x browser list or a backup file into the account. */
+/**
+ * PocketBase limits how fast one client can create records (20 per 5 s by
+ * default), so bulk work waits and retries instead of failing halfway.
+ */
+async function patiently<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run()
+    } catch (error) {
+      if (!(error instanceof ClientResponseError) || error.status !== 429 || attempt >= 8) throw error
+      await new Promise((resolve) => setTimeout(resolve, 1200 + attempt * 600))
+    }
+  }
+}
+
 export async function importData(
   userId: string,
   data: Pick<AppData, 'items' | 'savings'>,
@@ -336,7 +351,7 @@ export async function importData(
 ): Promise<{ items: number; savings: number }> {
   const idMap = new Map<string, string>()
   for (const item of data.items) {
-    const created = await createItem(userId, {
+    const created = await patiently(() => createItem(userId, {
       name: item.name,
       price: item.price,
       category: item.category,
@@ -349,9 +364,9 @@ export async function importData(
       saving: item.saving,
       private: item.private,
       listId: listFor(item),
-    })
+    }))
     if (item.status !== 'planned') {
-      await updateItem(userId, created.id, { status: item.status, purchasedOn: item.purchasedOn })
+      await patiently(() => updateItem(userId, created.id, { status: item.status, purchasedOn: item.purchasedOn }))
     }
     idMap.set(item.id, created.id)
   }
@@ -359,7 +374,7 @@ export async function importData(
   for (const entry of data.savings) {
     const itemId = idMap.get(entry.itemId)
     if (!itemId) continue
-    await createSaving(userId, { itemId, amount: entry.amount, date: entry.date, note: entry.note })
+    await patiently(() => createSaving(userId, { itemId, amount: entry.amount, date: entry.date, note: entry.note }))
     savings += 1
   }
   return { items: idMap.size, savings }
