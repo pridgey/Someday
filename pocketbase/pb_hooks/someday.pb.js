@@ -106,3 +106,11 @@ onRecordAfterUpdateSuccess((e) => {
   }
   return e.next()
 }, 'someday_items')
+
+// Gift links made before the web app had its own address pointed here. Send them on to
+// the same page on the site, query and all.
+routerAdd('GET', '/u/{key}', (e) => {
+  const query = e.request.url.rawQuery
+  const target = 'https://someday.pridgey.dev/u/' + encodeURIComponent(e.request.pathValue('key')) + (query ? '?' + query : '')
+  return e.redirect(301, target)
+})
