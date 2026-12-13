@@ -6,3 +6,6 @@ dist
 .env
 .DS_Store
 screenshots/*.tmp.png
+.pocketone
+pocketbase/.pocketone
+pocketbase/pb_data
