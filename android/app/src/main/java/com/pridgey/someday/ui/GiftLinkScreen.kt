@@ -54,7 +54,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pridgey.someday.data.AppData
 import com.pridgey.someday.data.GiftLinkOptions
-import com.pridgey.someday.data.PB_URL
 import com.pridgey.someday.data.TITLE_MAX
 import com.pridgey.someday.data.User
 import com.pridgey.someday.data.currencySymbol
@@ -62,8 +61,8 @@ import com.pridgey.someday.data.describeGiftLink
 import com.pridgey.someday.data.giftLinkUrl
 import com.pridgey.someday.data.itemMatches
 
-/** Where gift links open: the web app, served by the same PocketHost instance. */
-const val WEB_ORIGIN = PB_URL
+/** Where gift links open: the web app, hosted on Vercel. */
+const val WEB_ORIGIN = "https://someday.pridgey.dev"
 
 /**
  * Build a gift link: which lists, a price limit, a title. Like the web wizard it never shows
