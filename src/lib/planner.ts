@@ -1,5 +1,5 @@
 import type { Item, Priority, Saving, Strategy } from '../types'
-import { addMonths, currentMonthKey, isMonthKey, monthsAvailable, monthsBetween } from './dates'
+import { addMonths, currentMonthKey, isMonthKey, monthsAvailable } from './dates'
 
 export interface PlannerItem {
   item: Item
@@ -326,8 +326,4 @@ export function requiredMonthlyForFinish(
   if (totalRemaining <= 0) return 0
   const months = monthsAvailable(monthKey, fromMonth)
   return Math.ceil(totalRemaining / months)
-}
-
-export function monthsUntil(monthKey: string, fromMonth = currentMonthKey()): number {
-  return monthsBetween(fromMonth, monthKey)
 }

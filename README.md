@@ -1,166 +1,164 @@
 # Someday
 
-A calm wishlist and savings planner for the things you actually want.
+Everything you want someday, and an easy answer when people ask.
 
-Someday turns a list of planned purchases into a loose monthly route: what you can set aside, what comes first, when each thing becomes possible, and how much you would need to save to hit the dates you care about.
+Someday keeps one calm list of the things you want. Send a **gift link** for birthdays and holidays — people see where to buy each thing and can say what they're getting, without you ever seeing it. For the things you'll buy yourself, a gentle **savings plan** works out what comes first and when.
 
-The app is local-first. It works immediately with browser storage, and optionally syncs to your own PocketBase / PocketHost instance.
-
-![Someday dashboard](screenshots/dashboard.png)
+![Someday home](screenshots/home.png)
 
 ## What it does
 
-- **Wishlist** — add anything you plan to buy with a price, category, priority, target month, link, and notes.
-- **Savings ledger** — log contributions toward each item, with dates and notes. Edit or remove a record at any time.
-- **Loose monthly plan** — choose a monthly amount and one of three pacing styles:
-  - *Priority first* — focus on the things that matter most, one at a time.
-  - *Deadlines first* — give items with target dates the head start.
-  - *Even it out* — spread each month proportionally across everything.
-- **Purchase timeline** — see the month each item is expected to be covered.
-- **Target-date math** — see the monthly amount needed to meet all target dates, and which items fall behind.
-- **Finish-by solver** — pick a month and see the monthly amount required to clear the whole list by then.
-- **Ready-to-buy state** — items become "ready" when contributions cover their price.
-- **Bought history** — mark things as bought, reopen them, and see past purchases.
-- **Optional PocketBase sync** — sign in to your own instance and copy a local list up. Password is never stored by Someday.
-- **Export / import** — full JSON backup of items, savings history, and preferences.
-- **Responsive design** — desktop sidebar and a mobile bottom navigation; keyboard shortcut `N` opens the add panel.
+**Lists and wants**
+- Sort wants into lists of your own (Kitchen, Books, Outdoors…). Every item lives in exactly one list.
+- Each item has a price, priority (Really want / Want / Nice to have), a photo (upload or image URL), any number of **where to buy** links, details for gift givers, and private notes.
+- Store links are labelled automatically (Amazon, Micro Center, Best Buy, REI and about 30 more; anything else shows its domain).
+- **Keep private** keeps an item off every gift link.
+
+**Gift links**
+- A three-step wizard: choose lists, choose a price limit, add a title. It never shows the resulting items, so you can't spoil the surprise.
+- The link looks like `/u/k7q2m9x4p1ve?lists=kitchen,books&max=50&title=Birthday`. The key is random per account; the filters live in the URL.
+- The public page shows your first name, each item's photo, details and store buttons. Items with no links get quick searches at Amazon, Target, Walmart, Best Buy and Google Shopping.
+- Givers tap **I'm getting this** (optionally with their name). Other givers see it's taken; you never do. The giver can undo from the same browser.
+- Marking something bought or received clears its claim. **Reset gift links** in Settings stops every link you've sent.
+
+**Savings**
+- Switch on **Saving for this** for the things you'll buy yourself. Only those go into the plan.
+- Set a monthly amount and a pacing style (priority first, deadlines first, or even it out). See when each thing is covered, what your target dates need, and what it takes to have it all by a chosen month.
+- Log contributions in the savings ledger.
+
+**Account**
+- Sign up with email and password. Data lives in PocketBase and syncs live across tabs and devices.
+- Export and import a JSON backup. Lists from Someday 1.x (stored in the browser) can be brought over on first sign-in.
+
+| | |
+| --- | --- |
+| ![Wants](screenshots/wants.png) | ![Add an item](screenshots/item-sheet.png) |
+| ![Gift link wizard](screenshots/gift-wizard.png) | ![Public gift page](screenshots/gift-page.png) |
+| ![Savings](screenshots/savings.png) | ![Landing page](screenshots/landing.png) |
+
+<p>
+  <img src="screenshots/mobile-home.png" width="260" alt="Home on mobile">
+  <img src="screenshots/mobile-wants.png" width="260" alt="Wants on mobile">
+  <img src="screenshots/mobile-gift-page.png" width="260" alt="Gift page on mobile">
+</p>
 
 ## Run locally
 
 ```bash
 npm install
+npm run pb        # local PocketBase on http://127.0.0.1:8190 with this repo's migrations and hooks
+```
+
+In a second terminal:
+
+```bash
+echo 'VITE_PB_URL=http://127.0.0.1:8190' > .env.local
 npm run dev
 ```
 
-Open the local URL Vite prints (normally `http://localhost:5173`).
+Without `VITE_PB_URL` the app talks to the hosted backend at `https://someday.pockethost.io`.
 
-Production build:
+`npm run pb` downloads PocketBase 0.40.6 into `.pb/` on first run. Override with `PB_VERSION`, `PB_PORT` or `PB_DATA` (data directory, default `.pb/data`). Open `http://127.0.0.1:8190/_/` to create a local superuser.
 
-```bash
-npm run build
-npm run preview
-```
-
-The output is a static SPA in `dist/`. `public/_redirects` and `vercel.json` provide the usual SPA fallbacks for Netlify/Vercel-style hosts.
-
-## Connect PocketBase / PocketHost
-
-Someday talks directly to PocketBase from the browser. You need PocketBase **0.23 or newer** and the three collections below.
-
-### 1. Create the collections
-
-The fastest route is the included setup script. Find your superuser email/password in the PocketHost dashboard, then:
-
-```bash
-PB_URL=https://your-instance.pockethost.io \
-PB_ADMIN_EMAIL=you@example.com \
-PB_ADMIN_PASSWORD=your-admin-password \
-npm run setup:pocketbase
-```
-
-Or copy `.env.example` to `.env`, fill in the values, and run `npm run setup:pocketbase`. The script only reads the credentials into memory, authenticates as a superuser, and imports `pocketbase/collections.json`.
-
-If you prefer the dashboard, open **PocketBase Admin → Settings → Import collections** and import `pocketbase/collections.json` (use the API import shape). The setup script is the tested path.
-
-### 2. Connect from the app
-
-1. Open **Settings → PocketBase sync**.
-2. Enter the instance URL.
-3. Create an account or sign in with an existing PocketBase user.
-4. If this is a brand new cloud list and you already have items locally, Someday offers to copy them up.
-
-The session token is kept in browser storage by the PocketBase SDK. The password itself is never saved.
-
-### Collections and ownership
-
-| Collection | Purpose |
+| Command | Does |
 | --- | --- |
-| `someday_items` | Wishlist items and bought state |
-| `someday_savings` | Contribution ledger, linked to an item |
-| `someday_settings` | Name, currency, monthly budget, pacing strategy |
+| `npm run dev` | Vite dev server |
+| `npm run build` | Type-check and build the static app into `dist/` |
+| `npm run check` | Type-check only |
+| `npm run test:backend` | Boots a throwaway PocketBase and runs the integration test (upgrade from 1.x, access rules, gift page, claims) |
+| `npm run deploy:backend:check` | Dry run of the backend deploy |
+| `npm run deploy:backend` | Deploy the backend and restart the instance |
 
-Every collection has a `user` relation and these API rules:
+## Backend
+
+Everything server-side lives in `pocketbase/` and runs inside PocketBase. There is no other server.
 
 ```text
-@request.auth.id != "" && user = @request.auth.id
+pocketbase/
+  pb_migrations/
+    1765500000_someday_baseline.js   1.x collections, created only if missing
+    1765500100_someday_v2.js         lists, new item fields, claims, rules, rate limit, 1.x backfill
+  pb_hooks/
+    someday.pb.js                    public gift routes and record hooks
+    someday_lib.js                   shared helpers
 ```
 
-applied to list, view, create, update, and delete. Each account can only see and change its own rows.
+### Collections
 
-> **Upgrading an early setup:** if you created the collections before this schema was finalized, make sure each base collection has `created` and `updated` autodate fields. They are needed for stable sorting and sync.
+| Collection | Holds | Access |
+| --- | --- | --- |
+| `users` | Account, first name, `share_key` | Own record only |
+| `someday_lists` | Name and URL slug | Owner only |
+| `someday_items` | Wants: list, price, links, photo, details, notes, saving/private flags, status | Owner only; an item's list must belong to the same user |
+| `someday_savings` | Contributions toward an item | Owner only |
+| `someday_settings` | Currency, monthly amount, pacing style | Owner only |
+| `someday_claims` | Who's getting what, plus a hashed undo token | **No API access at all.** Only the hooks below read or write it |
 
-### Tested against
+Owner rules are `@request.auth.id != "" && user = @request.auth.id`, and updates can't move a record to another user.
 
-- PocketBase `0.40.6` (local integration test)
-- PocketBase JS SDK `0.25.2`
-- Browser signup → local import → CRUD → reload persistence was verified end-to-end.
+### Public routes
 
-## Data model
+| Route | Does |
+| --- | --- |
+| `GET /api/someday/u/{key}?lists=&max=` | First name, currency and matching items: planned, not private, whitelisted fields only, with `claimed` / `claimedBy` / `claimedByYou` |
+| `POST /api/someday/u/{key}/claims` | `{ itemId, name }` → `{ token }`. 409 if someone already has it |
+| `DELETE /api/someday/u/{key}/claims/{itemId}` | Undo, with the `X-Someday-Claim-Token` header |
 
-Amounts are stored as integer cents inside the React app. PocketBase numbers store major units (for example `2499` for `$2,499`). The adapter converts at the boundary.
+Responses are `no-store` and `noindex`. `/api/someday/` is rate-limited to 60 requests a minute per client; PocketBase's default limits also apply.
+
+Hooks also create a **General** list for each new account, and delete an item's claim once it's no longer planned.
+
+### Deploying
+
+The instance is linked in `pocketbase/.pocketbase/remotes.json`. With the [PocketHost CLI](https://pockethost.io) logged in:
+
+```bash
+npm run deploy:backend:check   # always look first: deploy removes remote files that aren't in pocketbase/
+npm run deploy:backend
+```
+
+Migrations run on restart. Upgrading from 1.x moves every existing item into a **General** list, turns its `url` into a store link, and switches on saving so the old plan carries over.
+
+The frontend is a static SPA (`dist/`). `public/_redirects` and `vercel.json` send every path to `index.html`, which the `/app/…` and `/u/…` routes need.
+
+## Data model (app side)
+
+Amounts are integer cents in the app and major units in PocketBase (`2499` = $2,499); `src/lib/pocketbase.ts` converts at the boundary.
 
 ```ts
-Item {
-  id, name, price, category, priority: 'high' | 'medium' | 'low',
-  targetMonth: 'YYYY-MM' | null, url, notes,
-  status: 'planned' | 'purchased', purchasedOn, createdAt, updatedAt
-}
-
-Saving {
-  id, itemId, amount, date: 'YYYY-MM-DD', note, createdAt
-}
-
-Settings {
-  name, currency, monthlyBudget, strategy: 'priority' | 'deadline' | 'balanced'
-}
+List   { id, name, slug, createdAt }
+Item   { id, listId, name, price, category, priority, targetMonth, links[], details, notes,
+         image, imageUrl, saving, private, status: 'planned' | 'purchased' | 'received',
+         purchasedOn, createdAt, updatedAt }
+Saving { id, itemId, amount, date, note, createdAt }
 ```
 
 ### Planner math
 
-- `monthsAvailable(target)` counts inclusive months, so a target later this month leaves one deposit; next month leaves two.
-- Priority and deadline plans simulate month-by-month allocation at the chosen budget.
-- Balanced plans allocate each month's budget proportionally to remaining cost, using integer cents.
-- The target-date minimum is not a simple sum (staggered deadlines share the same monthly budget). It is found with a binary search over candidate monthly budgets, simulating the selected strategy each time and checking every dated item. The result is the lowest budget that keeps all target dates.
-- The finish-by solver = `ceil(totalRemaining / monthsAvailable(chosenMonth))`.
-
-Savings are associated with an item. Marking an item bought removes it from the open wishlist and plan; the old contribution records remain in Activity as history.
-
-## Local storage keys
-
-- `someday.items.v1`
-- `someday.savings.v1`
-- `someday.settings.v1`
-- `someday.pb.url`
-- PocketBase SDK auth store key
-
-Local data is not touched when you connect to the cloud; it remains available after disconnecting. Use **Export** before resetting.
-
-## Stack
-
-- React 19 + TypeScript + Vite
-- React Router
-- PocketBase JS SDK
-- Lucide icons
-- Locally bundled Manrope and Newsreader variable fonts
-- Hand-written responsive CSS
+- Only open items with **Saving for this** switched on are planned.
+- `monthsAvailable(target)` counts inclusive months, so a target later this month leaves one deposit.
+- Priority and deadline plans simulate month-by-month allocation; even-it-out splits each month proportionally, in whole cents.
+- The monthly amount needed for all target dates is found by binary search over budgets, simulating the chosen strategy each time.
+- "Have it all by" = `ceil(remaining / monthsAvailable(month))`.
 
 ## Project layout
 
 ```text
 src/
-  components/       shared UI, forms, sheet/dialog primitives
-  context/          app data, UI sheets, toasts
-  lib/              PocketBase adapter, planner, dates, money, storage
-  pages/            Overview, Wishlist, Plan, Activity, Settings
-  styles.css        design system and responsive layout
-pocketbase/
-  collections.json  importable PocketBase schema
-scripts/
-  setup-pocketbase.mjs
+  components/   shell, item and savings forms, dialogs, ledger
+  context/      auth, app data (with realtime), UI sheets, toasts
+  lib/          PocketBase adapter, public gift API, gift links, stores, planner, dates, money
+  pages/        Home, Wants, Savings, gift link wizard, Settings
+  pages/public/ landing, sign in / sign up / reset, gift page
+  styles.css    design system and responsive layout
+docs/redesign.md  the 2.0 spec
 ```
 
 ## Notes
 
-- Currency switching changes formatting only; it does not convert existing amounts.
-- Someday does not do bank connections, automatic transfers, or financial advice. It is a plan and a ledger.
-- The app is a static client. There is no Someday server and no analytics.
+- Password reset emails need SMTP set up on the PocketBase instance.
+- Currency changes formatting only; amounts aren't converted.
+- No analytics, no ads, no affiliate links. Fonts are bundled locally; the only network calls go to your PocketBase instance and to images you link.
+- Someday doesn't connect to banks or move money. It's a plan and a ledger.
+
+Stack: React 19, TypeScript, Vite, React Router, PocketBase JS SDK, Lucide icons, hand-written CSS.

@@ -67,15 +67,6 @@ export function formatDate(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date)
 }
 
-export function relativeMonthLabel(monthKey: string | null | undefined): string {
-  if (!isMonthKey(monthKey)) return 'Someday'
-  const diff = monthsBetween(currentMonthKey(), monthKey)
-  if (diff === 0) return 'This month'
-  if (diff === 1) return 'Next month'
-  if (diff > 1) return `In ${diff} months`
-  return formatMonth(monthKey)
-}
-
 export function greeting(): string {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'

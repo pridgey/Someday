@@ -9,3 +9,4 @@ screenshots/*.tmp.png
 .pocketone
 pocketbase/.pocketone
 pocketbase/pb_data
+pocketbase/pb_cache

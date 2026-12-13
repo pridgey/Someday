@@ -253,7 +253,7 @@ function GiftShell({ children }: { children: React.ReactNode }) {
         <Link to="/" aria-label="Someday">
           <Logo />
         </Link>
-        <span>Make your own list — it’s free.</span>
+        <span>Keep your own list on Someday.</span>
       </footer>
     </div>
   )
